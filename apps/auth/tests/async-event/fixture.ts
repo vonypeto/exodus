@@ -52,7 +52,7 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
   }
 
   const module: TestingModule = await builder.compile();
-  const app = module.createNestApplication({ logger: false });
+  const app = module.createNestApplication({ logger: process.env['TEST_LOGS'] ? undefined : false });
   await app.init();
   await module.get<Connection>(MongoTokens.Connection).syncIndexes();
 

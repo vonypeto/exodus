@@ -36,9 +36,9 @@ async function setup() {
   const credentials = new InMemoryRepository<Credential>(['email', 'username']);
   const sessions = new InMemoryRepository<Session>();
   const accountClient = new FakeAccountClient();
-  const { privateKey } = await generateKeyPair('ES256');
+  const { privateKey } = await generateKeyPair('ES256', { extractable: true });
   const tokens = await TokenService.create({
-    privateKey: privateKey as KeyObject,
+    privateKey: KeyObject.from(privateKey),
     keyId: 'test',
     issuer: 'exodus-auth',
     audience: 'exodus',

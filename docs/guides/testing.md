@@ -55,7 +55,11 @@ describe('POST /auth/login', () => {
 ```
 
 - **One app per test.** `setupFixture()` boots the real entry module on a fresh, randomly named database of
-  a shared in-memory replica set, so `test.concurrent` tests never share state.
+  a shared in-memory replica set, so tests never share state.
+- **One app at a time per worker.** `jest.config.js` sets `maxConcurrency: 1`: several Nest apps running at
+  once in one worker occasionally cut request bodies off (400 from body-parser). Files still run in
+  parallel across workers. Retries (`TEST_RETRIES`, default 2) are logged, never silent; run with
+  `TEST_RETRIES=0` when validating.
 - **Only external systems are replaced**, through `@exodus/testing` provider mocks: `arqueMocks()` (Kafka
   stream), `asyncEventDispatcherMocks()` (returns a `dispatch` mock to assert on), `asyncEventConsumerMocks()`,
   `redisMocks()`, and `createTestAccessTokens()` (signs real ES256 tokens the guard accepts).

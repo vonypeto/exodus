@@ -63,4 +63,8 @@ sequenceDiagram
 
 ## Risks
 
+- Several Nest apps in one Jest worker at once occasionally cut request bodies off (root cause not
+  isolated; client keep-alive and helmet ruled out). `maxConcurrency: 1` removes it; production runs one
+  app per process. Revisit if it appears with a single app.
+
 - Each test boots a Nest app: keep `--maxWorkers` low on small machines (see `docs/guides/validation.md`).

@@ -1,6 +1,5 @@
 import { randomUUID } from 'crypto';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
-import type { KeyLike } from 'jose';
 import {
   ACCESS_TOKEN_ALGORITHM,
   ACCESS_TOKEN_JWT_TYPE,
@@ -30,7 +29,7 @@ export type TestAccessTokens = {
  */
 export async function createTestAccessTokens(): Promise<TestAccessTokens> {
   const { privateKey, publicKey } = await generateKeyPair(ACCESS_TOKEN_ALGORITHM);
-  const publicJwk = await exportJWK(publicKey as KeyLike);
+  const publicJwk = await exportJWK(publicKey);
   const options: AuthGuardModuleOptions = {
     keys: createLocalJWKSet({ keys: [{ ...publicJwk, kid: TEST_KEY_ID, alg: ACCESS_TOKEN_ALGORITHM }] }),
     issuer: TEST_JWT_ISSUER,

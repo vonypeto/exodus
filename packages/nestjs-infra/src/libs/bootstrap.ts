@@ -71,15 +71,14 @@ export function writeHealthFile() {
 
 /**
  * Creates, configures and starts an HTTP app; returns it once listening.
- * Framework logs are buffered until `@exodus/logger` is installed, so every
- * line uses one format (text locally, JSON in production).
+ * The logger is passed to the factory (not buffered), so connection errors
+ * during startup are visible immediately, in one format (text or JSON).
  */
 export async function startHttpApp(
   module: Type<unknown>,
   options: { service: string; port: number }
 ): Promise<INestApplication> {
-  const app = await NestFactory.create(module, { bufferLogs: true });
-  app.useLogger(new NestLogger(options.service));
+  const app = await NestFactory.create(module, { logger: new NestLogger(options.service) });
   app.enableShutdownHooks(SHUTDOWN_SIGNALS);
   configureHttpApp(app);
   await app.listen(options.port);
@@ -91,8 +90,9 @@ export async function startApplicationContext(
   module: Type<unknown>,
   options: { service: string }
 ): Promise<INestApplicationContext> {
-  const context = await NestFactory.createApplicationContext(module, { bufferLogs: true });
-  context.useLogger(new NestLogger(options.service));
+  const context = await NestFactory.createApplicationContext(module, {
+    logger: new NestLogger(options.service),
+  });
   context.enableShutdownHooks(SHUTDOWN_SIGNALS);
   await context.init();
   return context;

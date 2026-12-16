@@ -12,11 +12,24 @@ function moduleNameMapper(paths) {
 }
 
 /** Package scopes/names published as ES modules only (path segments in node_modules). */
-const ESM_ONLY_PACKAGES = ['@faker-js', '@nestjs'];
+const ESM_ONLY_PACKAGES = [
+  '@faker-js',
+  '@nestjs',
+  '@open-draft',
+  'commander',
+  'eventemitter3',
+  'jose',
+  'p-queue',
+  'p-timeout',
+];
 
 /** @type {import('jest').Config} */
 module.exports = {
   testEnvironment: 'node',
+  // Integration fixtures boot a whole Nest app per test. With several apps running at
+  // once in one worker, request bodies are occasionally cut off (400 from body-parser);
+  // one app at a time per worker never fails. Files still run in parallel across workers.
+  maxConcurrency: 1,
   roots: ['<rootDir>/apps', '<rootDir>/packages'],
   testMatch: ['**/*.spec.ts', '**/*.test.ts'],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
@@ -25,7 +38,7 @@ module.exports = {
   transformIgnorePatterns: [`/node_modules/(?!.*(${ESM_ONLY_PACKAGES.join('|')})/)`],
   moduleNameMapper: moduleNameMapper(compilerOptions.paths),
   transform: {
-    '^.+\\.(t|j)s$': [
+    '^.+\\.(t|j|mj)s$': [
       '@swc/jest',
       {
         jsc: {

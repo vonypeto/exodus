@@ -73,7 +73,8 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
   }
 
   const module: TestingModule = await builder.compile();
-  const app = module.createNestApplication({ logger: false });
+  // `TEST_LOGS=1 pnpm test …` shows the application logs (e.g. the cause of a 4xx/5xx).
+  const app = module.createNestApplication({ logger: process.env['TEST_LOGS'] ? undefined : false });
   configureHttpApp(app);
   await app.init();
   // Unique indexes (email, username) must exist before duplicate-key tests.

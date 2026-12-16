@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { KeyObject } from 'crypto';
+import { KeyObject } from 'crypto';
 import { generateKeyPair, importPKCS8 } from 'jose';
 import { ACCESS_TOKEN_ALGORITHM } from '@exodus/auth-guard';
 import { ConfigService } from '@exodus/config';
@@ -34,12 +34,17 @@ export async function tokenServiceOptionsFromConfig(
   const production = config.getString('NODE_ENV', { optional: true }) === 'production';
   if (!pem && production) throw new Error(`${TokenConfigKeys.PrivateKey} is required in production`);
 
+  // jose returns WebCrypto CryptoKeys; the token service works with Node KeyObjects.
   let privateKey: KeyObject;
   if (pem) {
-    privateKey = (await importPKCS8(pem.replace(/\\n/g, '\n'), ACCESS_TOKEN_ALGORITHM)) as KeyObject;
+    privateKey = KeyObject.from(
+      await importPKCS8(pem.replace(/\\n/g, '\n'), ACCESS_TOKEN_ALGORITHM, { extractable: true })
+    );
   } else {
     new Logger('TokenConfig').warn(`${TokenConfigKeys.PrivateKey} not set: using an ephemeral key`);
-    privateKey = (await generateKeyPair(ACCESS_TOKEN_ALGORITHM)).privateKey as KeyObject;
+    privateKey = KeyObject.from(
+      (await generateKeyPair(ACCESS_TOKEN_ALGORITHM, { extractable: true })).privateKey
+    );
   }
 
   return {

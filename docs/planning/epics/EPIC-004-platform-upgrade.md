@@ -54,6 +54,7 @@ sequenceDiagram
 | Package | Kept at | Why | Unblock by |
 |---|---|---|---|
 | `mongoose` / `mongodb` | 8.x / 6.x | Mongoose 9 brings MongoDB driver 7, whose connection handshake fails **only inside Jest** ("Missing required sub-document 'driver' in the client metadata document"); the same code works in Node 24 against `mongod` 8.3. | Re-test with the next driver 7.x / Jest release, then upgrade and run the full suite. |
+| `ohash` | 1.x | 2.x removed `murmurHash`, which picks the Kafka partition per aggregate; another hash would move aggregates to other partitions and break per-aggregate ordering. | Replace with a local MurmurHash3 that has the same output (tested against 1.x), then drop the dependency. |
 
 ## Risks
 

@@ -8,7 +8,7 @@ import { shutdownAllMongoMemoryServers } from '@exodus/testing';
 
 process.env['NODE_ENV'] = 'test';
 
-jest.retryTimes(2, { logErrorsBeforeRetry: true });
+jest.retryTimes(Number(process.env.TEST_RETRIES ?? 2), { logErrorsBeforeRetry: true });
 
 afterAll(async () => {
   await shutdownAllMongoMemoryServers();
