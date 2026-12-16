@@ -3,12 +3,19 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/auth/src",
   "projectType": "application",
-  "tags": ["type:app", "scope:auth"],
+  "tags": [
+    "type:app",
+    "scope:auth"
+  ],
   "targets": {
     "build": {
       "executor": "nx:run-commands",
-      "outputs": ["{workspaceRoot}/dist/auth"],
-      "options": { "command": "rollup -c apps/auth/rollup.config.mjs" }
+      "outputs": [
+        "{workspaceRoot}/dist/auth"
+      ],
+      "options": {
+        "command": "rollup -c apps/auth/rollup.config.mjs"
+      }
     },
     "dev": {
       "executor": "nx:run-commands",
@@ -17,26 +24,57 @@
         "command": "nodemon --watch apps/auth/src --watch packages --ext ts --exec \"node --env-file=.env -r @swc-node/register -r tsconfig-paths/register apps/auth/src/main.ts --mode app\""
       }
     },
-    "dev:asyncevent": {
+    "dev:projection": {
       "executor": "nx:run-commands",
       "continuous": true,
       "options": {
-        "command": "nodemon --watch apps/auth/src --watch packages --ext ts --exec \"node --env-file=.env -r @swc-node/register -r tsconfig-paths/register apps/auth/src/main.ts --mode asyncevent\""
+        "command": "nodemon --watch apps/auth/src --watch packages --ext ts --exec \"node --env-file=.env -r @swc-node/register -r tsconfig-paths/register apps/auth/src/main.ts --mode projection --projections account\""
       }
     },
     "start": {
       "executor": "nx:run-commands",
-      "dependsOn": ["build"],
-      "options": { "command": "node --enable-source-maps dist/auth/main.js --mode app" }
+      "dependsOn": [
+        "build"
+      ],
+      "options": {
+        "command": "node --enable-source-maps dist/auth/main.js --mode app"
+      }
     },
     "test": {
       "executor": "nx:run-commands",
-      "options": { "command": "jest apps/auth" }
+      "options": {
+        "command": "jest apps/auth"
+      }
     },
     "docker:build": {
       "executor": "nx:run-commands",
-      "dependsOn": ["build"],
-      "options": { "command": "docker build -t exodus/auth:latest dist/auth" }
+      "options": {
+        "command": "docker build --target service --build-arg APP=auth -t exodus/auth:latest ."
+      }
+    },
+    "deploy:helm": {
+      "executor": "nx:run-commands",
+      "configurations": {
+        "development": {
+          "command": "helm dependency build apps/auth/helm >/dev/null && helm upgrade --install auth apps/auth/helm --kube-context exodus-development -n ${NAMESPACE:-exodus} --create-namespace --set environment=development --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-auth} --atomic --wait --timeout 10m"
+        },
+        "staging": {
+          "command": "helm dependency build apps/auth/helm >/dev/null && helm upgrade --install auth apps/auth/helm --kube-context exodus-staging -n ${NAMESPACE:-exodus} --create-namespace --set environment=staging --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-auth} --atomic --wait --timeout 10m"
+        },
+        "production": {
+          "command": "helm dependency build apps/auth/helm >/dev/null && helm upgrade --install auth apps/auth/helm --kube-context exodus-production -n ${NAMESPACE:-exodus} --create-namespace --set environment=production --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-auth} --atomic --wait --timeout 10m"
+        }
+      },
+      "dependsOn": [
+        {
+          "projects": [
+            "@exodus/migration"
+          ],
+          "target": "deploy:helm",
+          "params": "forward"
+        }
+      ],
+      "defaultConfiguration": "development"
     }
   }
 }

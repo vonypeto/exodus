@@ -15,6 +15,9 @@
 // import * as authTables from '../migrations/postgres/1797388800-create-auth-tables';
 // import * as accountsTable from '../migrations/postgres/1797388860-create-accounts-table';
 // import * as byteOrderTextColumns from '../migrations/postgres/1797388920-byte-order-text-columns';
+// import * as reservationsTable from '../migrations/postgres/1797406178-create-reservations-table';
+// import { DuplicateKeyError } from '@exodus/repository';
+// import { ReservationPostgresRepositoryFactory } from '../../account/src/features/reservation/repositories/postgresql/reservation.postgresql.repository';
 
 describe.skip('PostgreSQL migrations', () => {
   test('apply idempotently, use byte-order text columns and match the Drizzle schema', async () => {
@@ -26,6 +29,7 @@ describe.skip('PostgreSQL migrations', () => {
     // await authTables.up(context);
     // await accountsTable.up(context);
     // await byteOrderTextColumns.up(context);
+    // await reservationsTable.up(context);
     // await authTables.up(context); // second run must be a no-op
     //
     // const collations = await client.query<{ column_name: string; collation_name: string }>(
@@ -44,6 +48,15 @@ describe.skip('PostgreSQL migrations', () => {
     //   status: CredentialStatus.ACTIVE, roles: [AccountRole.Member], createdAt: now, updatedAt: now,
     // });
     // expect(await credentials.count()).toBe(1);
+    //
+    // const reservations = ReservationPostgresRepositoryFactory(drizzle(client));
+    // const account = ObjectId.generate();
+    // await reservations.createMany([{ id: ObjectId.generate(), key: 'email:ada@example.com', account, createdAt: now }]);
+    // await expect(
+    //   reservations.createMany([{ id: ObjectId.generate(), key: 'email:ada@example.com', account, createdAt: now }])
+    // ).rejects.toBeInstanceOf(DuplicateKeyError);
+    // expect((await reservations.findOne({ key: 'email:ada@example.com' }))?.account.equals(account)).toBe(true);
+    // await reservationsTable.down(context);
     //
     // await byteOrderTextColumns.down(context);
     // const reverted = await client.query<{ collation_name: string | null }>(

@@ -14,7 +14,9 @@ import {
   createTestAccessTokens,
   startMongoMemoryServer,
 } from '@exodus/testing';
+import { PasswordHasher } from '@exodus/password-hasher';
 import { AppModule } from '../../src/apps/app/app.module';
+import { AccountTokens } from '../../src/features/account/libs/tokens';
 import { AccountConfigKeys } from '../../src/libs/config';
 
 /**
@@ -45,7 +47,13 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
       })
     );
 
-  const mocks = [...arqueMocks(), ...dispatcher.mocks, accessTokens.mock, ...(opts?.mocks ?? [])];
+  const mocks = [
+    ...arqueMocks(),
+    ...dispatcher.mocks,
+    accessTokens.mock,
+    { type: AccountTokens.PasswordHasher, value: new PasswordHasher({ N: 2 ** 10, r: 8, p: 1 }) },
+    ...(opts?.mocks ?? []),
+  ];
   for (const { type, value } of mocks) {
     builder = builder.overrideProvider(type).useValue(value);
   }

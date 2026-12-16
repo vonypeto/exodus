@@ -1,18 +1,12 @@
 import { Module } from '@nestjs/common';
-import { AsyncEventDispatcherModule } from '@exodus/async-event-module';
 import { AuthGuardModule } from '@exodus/auth-guard';
-import { ConfigModule, ConfigService } from '@exodus/config';
+import { ConfigModule } from '@exodus/config';
 import { MongoDatabaseModule } from '@exodus/mongodb-repository';
-import {
-  AllExceptionsFilterProvider,
-  HealthController,
-  RedisModule,
-  asyncEventDispatcherOptions,
-} from '@exodus/nestjs-infra';
+import { AllExceptionsFilterProvider, HealthController, RedisModule } from '@exodus/nestjs-infra';
 // import { PostgresDatabaseModule } from '@exodus/postgresql-repository';
 import { AuthModule } from '../../features/auth/auth.module';
 import { TokenService } from '../../features/token/token.service';
-import { AuthConfigKeys, SERVICE_NAME } from '../../libs/config';
+import { AuthConfigKeys } from '../../libs/config';
 import { AuthController } from './controllers/auth.controller';
 import { JwksController } from './controllers/jwks.controller';
 
@@ -27,7 +21,7 @@ export const LocalAuthGuardModule = AuthGuardModule.forRootAsync({
   inject: [TokenService],
 });
 
-/** `--mode app`: HTTP API. Controllers dispatch integration events after use cases. */
+/** `--mode app`: HTTP API (sign-in, tokens, JWKS). */
 @Module({
   imports: [
     ConfigModule.forRoot(),
@@ -35,10 +29,6 @@ export const LocalAuthGuardModule = AuthGuardModule.forRootAsync({
     MongoDatabaseModule.forRoot({ uriConfigKey: AuthConfigKeys.MongoUri }),
     // PostgresDatabaseModule.forRoot({ uriConfigKey: AuthConfigKeys.PostgresUri }),
     RedisModule.forRoot(),
-    AsyncEventDispatcherModule.forRootAsync({
-      useFactory: (config: ConfigService) => asyncEventDispatcherOptions(config, SERVICE_NAME),
-      inject: [ConfigService],
-    }),
     AuthModule,
     LocalAuthGuardModule,
   ],

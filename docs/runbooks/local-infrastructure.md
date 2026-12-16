@@ -21,9 +21,14 @@ then hang.
 ## Reset a service's data
 
 ```bash
-docker exec -it local-mongodb mongosh --eval 'db.getSiblingDB("auth").dropDatabase()'
+docker compose exec mongodb mongosh --eval 'db.getSiblingDB("auth").dropDatabase()'
 pnpm migrate -- --driver=mongo
 ```
 
-Rebuilding the account read model: drop `account.accounts` and the projection checkpoints for
-`account.projection.account` in the event store, then restart the projection — it replays from the stream.
+Rebuilding a projection: drop its data and its checkpoints in the event store, then restart it — it replays
+from the stream. Account read model: `account.accounts`, projection `account.projection.account`. Auth
+credentials: `auth.credentials`, projection `auth.projection.account` (sessions are not rebuilt; users sign in
+again).
+
+Full stack in containers (migrations run first, then every workload): `docker compose --profile services up
+--build`; check it with `tools/e2e/smoke.sh`.

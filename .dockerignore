@@ -1,0 +1,15 @@
+**/node_modules
+dist
+coverage
+tmp
+.git
+.nx
+.claude/worktrees
+.claude/settings.local.json
+**/*.log
+**/health
+.env
+.env.*
+!.env.sample
+deploy
+docs

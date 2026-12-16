@@ -42,12 +42,11 @@ function decide(type: AccountCommand, version: number, state: AccountState, args
 
 describe('Account aggregate', () => {
   describe('CreateMemberAccount', () => {
-    test('emits MemberAccountCreated without any secret', () => {
-      const body = { email: 'ada@example.com', username: 'ada', roles: [AccountRole.Member] };
+    test('emits MemberAccountCreated with the password hash, never a plaintext password', () => {
+      const body = { email: 'ada@example.com', username: 'ada', roles: [AccountRole.Member], passwordHash: 'scrypt$1024$8$1$c2FsdA==$aGFzaA==' };
       const event = decide(AccountCommand.CreateMemberAccount, 0, undefined as never, [body]);
 
       expect(event).toEqual({ type: EventType.MemberAccountCreated, body });
-      expect(JSON.stringify(event)).not.toMatch(/password/i);
     });
 
     test('rejects a second create on the same aggregate', () => {
@@ -76,12 +75,12 @@ describe('Account aggregate', () => {
   });
 
   describe('event handlers', () => {
-    test('MemberAccountCreated starts an ACTIVE member', () => {
+    test('MemberAccountCreated starts an ACTIVE member and keeps the hash out of the state', () => {
       const state = eventHandler(EventType.MemberAccountCreated).handle(
         { aggregate, state: undefined as never },
         {
           type: EventType.MemberAccountCreated,
-          body: { email: 'ada@example.com', username: 'ada', roles: [AccountRole.Member] },
+          body: { email: 'ada@example.com', username: 'ada', roles: [AccountRole.Member], passwordHash: 'scrypt$1024$8$1$c2FsdA==$aGFzaA==' },
           timestamp: now,
         } as never
       );

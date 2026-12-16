@@ -1,0 +1,10 @@
+apiVersion: v2
+name: account
+description: exodus account service (event-sourced accounts) — one Deployment per mode
+type: application
+version: 0.1.0
+appVersion: "latest"
+dependencies:
+  - name: exodus-lib
+    version: 0.1.0
+    repository: file://../../../deploy/helm/exodus-lib

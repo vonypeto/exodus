@@ -1,0 +1,38 @@
+image:
+  repository: exodus/migration
+  tag: ""                # defaults to the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# `up --driver postgres` when PostgreSQL is the active database.
+args: ["up", "--driver", "mongo"]
+
+env:
+  NODE_ENV: production
+
+# Secret settings: MIGRATION_MONGODB_URI (where applied migrations are recorded) and every
+# database URI the migrations use (AUTH_MONGODB_URI, ACCOUNT_MONGODB_URI, *_POSTGRES_URI).
+existingSecret: migration-secrets
+
+backoffLimit: 2
+ttlSecondsAfterFinished: 86400
+
+resources:
+  requests: { cpu: 50m, memory: 256Mi }
+  limits: { memory: 512Mi }
+
+# Optional: fill `existingSecret` from the secret manager entry `exodus/<environment>/<chart>`
+# (External Secrets Operator; Opexa uses an InfisicalSecret the same way).
+externalSecret:
+  enabled: false
+  storeName: aws-secrets-manager
+
+environment: development
+
+development:
+  env:
+    NODE_ENV: development
+
+staging: {}
+
+production: {}

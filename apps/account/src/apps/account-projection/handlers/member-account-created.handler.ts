@@ -11,9 +11,13 @@ export const MemberAccountCreatedEventHandler: ProjectionEventHandler<
   type: EventType.MemberAccountCreated,
   async handle({ state }, event) {
     try {
+      // The password hash is for auth's projection; the read model never stores it.
+      const { email, username, roles } = event.body;
       await state.accounts.create({
         id: ObjectId.from(event.aggregate.id),
-        ...event.body,
+        email,
+        username,
+        roles,
         type: AccountType.Member,
         status: AccountStatus.ACTIVE,
         createdAt: event.timestamp,

@@ -11,7 +11,7 @@
 
 - **Status:** done
 
-**Acceptance criteria:** `engines.node >= 24`, `.nvmrc` 24, Dockerfiles on `node:24-alpine`, `packageManager` pinned.
+**Acceptance criteria:** `engines.node >= 24`, `.nvmrc` 24, the root `Dockerfile` on `node:24-alpine`, `packageManager` pinned.
 
 ### 004.2 — Single-version dependencies
 
@@ -42,7 +42,7 @@ sequenceDiagram
     participant P as pnpm
     participant V as Verification
     loop each upgrade family
-        D->>P: pnpm up --latest <family>
+        D->>P: pnpm docker:up --latest <family>
         D->>D: fix compile errors and deprecations
         D->>V: typecheck, lint, contract on 3 drivers, integration specs, bundle boot
         V-->>D: green → next family / red → fix or pin with a reason

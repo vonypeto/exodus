@@ -37,10 +37,10 @@
 
 | Entry app | Specs |
 |---|---|
-| auth `app` | health, register, login, refresh, logout, me, JWKS (+ PostgreSQL twin, skipped) |
-| auth `async-event` | `AccountStatusChanged` |
-| account `app` | `GET /accounts/me`, `GET /accounts`, `PATCH /accounts/:id/status` |
-| account `async-event` | `MemberRegistered`, `AccountCreated` |
+| auth `app` | health, login, refresh, logout, me, JWKS |
+| auth `account-projection` | created (sign-in works, replay-safe), status changed (suspend revokes, reactivate restores) |
+| account `app` | `POST /accounts/register`, `POST /accounts`, `GET /accounts/me`, `GET /accounts`, `PATCH /accounts/:id/status` |
+| account `async-event` | `AccountCreated` |
 | account `account-projection` | created, profile updated, status changed |
 
 ## Technical analysis

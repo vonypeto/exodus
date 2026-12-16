@@ -1,0 +1,31 @@
+# Deploy an existing release to production by hand: redeploy, or roll back to an older version.
+# Normal releases reach production through release.yaml.
+name: deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version to deploy (tag without the v, e.g. 0.1.1)
+        required: true
+      services:
+        description: Space-separated services (migrations always run first)
+        default: auth account
+
+permissions:
+  id-token: write   # cloud login (OIDC) in deploy.yaml
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy.yaml
+    with:
+      environment: production
+      version: ${{ inputs.version }}
+      ref: v${{ inputs.version }}
+      services: ${{ inputs.services }}
+    secrets: inherit

@@ -8,7 +8,10 @@ and planning. Pick the row that matches what you want to do.
 | I want to… | Read |
 |---|---|
 | Know what to build and when it is done | [planning/README.md](planning/README.md) → [roadmap](planning/roadmap.md) → epics |
-| Run the services locally | [guides/getting-started.md](guides/getting-started.md) |
+| Develop, deploy and test locally | [guides/getting-started.md](guides/getting-started.md) |
+| Deploy to development, staging, production (CI/CD) | [guides/environments.md](guides/environments.md) |
+| Version, release, hotfix, roll back | [guides/releasing.md](guides/releasing.md) |
+| Deploy on AWS (EKS, MSK, ElastiCache, Secrets Manager, ALB) | [guides/deploy-aws.md](guides/deploy-aws.md) |
 | Understand the system | [architecture/overview.md](architecture/overview.md) (C4 context, containers, flows) |
 | Pick up someone else's work | [handover/](handover/README.md) (newest first) |
 

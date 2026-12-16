@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { Type } from '@nestjs/common';
 import { Logger } from '@exodus/logger';
 import {
   ServiceMode,
@@ -7,12 +8,16 @@ import {
   startHttpApp,
   writeHealthFile,
 } from '@exodus/nestjs-infra';
+import { AccountProjectionModule } from './apps/account-projection/account-projection.module';
 import { AppModule } from './apps/app/app.module';
-import { AuthAsyncEventModule } from './apps/async-event/async-event.module';
 import { DEFAULT_PORT, SERVICE_NAME } from './libs/config';
 import { options } from './program';
 
 const logger = new Logger([SERVICE_NAME]);
+
+const PROJECTIONS: Record<string, Type<unknown>> = {
+  account: AccountProjectionModule,
+};
 
 async function bootstrap() {
   if (options.mode === ServiceMode.App) {
@@ -22,10 +27,17 @@ async function bootstrap() {
     return;
   }
 
-  if (options.mode === ServiceMode.AsyncEvent) {
-    await startApplicationContext(AuthAsyncEventModule, { service: SERVICE_NAME });
+  if (options.mode === ServiceMode.Projection) {
+    const ids = options.projections.length > 0 ? options.projections : Object.keys(PROJECTIONS);
+    await Promise.all(
+      ids.map(async (id) => {
+        const module = PROJECTIONS[id];
+        if (!module) throw new Error(`unknown projection: ${id}`);
+        await startApplicationContext(module, { service: SERVICE_NAME });
+        logger.info('service started', { mode: options.mode, projection: id });
+      })
+    );
     writeHealthFile();
-    logger.info('service started', { mode: options.mode, environment: process.env['NODE_ENV'] });
     return;
   }
 

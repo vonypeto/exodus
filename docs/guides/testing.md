@@ -31,11 +31,11 @@ apps/<svc>/tests/
   setup.ts                       imported first by every spec (shared MongoDB shutdown, retries)
   helpers/generate-*.ts          test-data generators (faker), e.g. generateCredential()
   app/fixture.ts                 setupFixture(): real AppModule, returns { module, request, …, teardown }
-  app/<method>-<route>.spec.ts   one file per endpoint, e.g. post-auth-register.spec.ts
+  app/<method>-<route>.spec.ts   one file per endpoint, e.g. post-accounts-register.spec.ts
   app/postgres/*.spec.ts         describe.skip twins for PostgreSQL
   async-event/fixture.ts         setupFixture(): real async-event module, returns { module, teardown }
-  async-event/<event>.spec.ts    one file per consumed event, e.g. account-status-changed.spec.ts
-  <name>-projection/*.spec.ts    projection handlers
+  async-event/<event>.spec.ts    one file per consumed event, e.g. account-created.spec.ts
+  <name>-projection/*.spec.ts    projection handlers, e.g. auth's account-projection.spec.ts
 ```
 
 ```ts

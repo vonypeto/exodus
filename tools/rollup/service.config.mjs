@@ -5,7 +5,7 @@ import json from '@rollup/plugin-json';
 import { nodeResolve } from '@rollup/plugin-node-resolve';
 import swc from 'rollup-plugin-swc3';
 import { existsSync, readFileSync } from 'fs';
-import { copyFile, mkdir, writeFile } from 'fs/promises';
+import { writeFile } from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -34,17 +34,6 @@ function workspaceAliases() {
         }
       }
       return null;
-    },
-  };
-}
-
-/** Copies files (e.g. the Dockerfile) next to the bundle once it is written. */
-function copyFiles(files, outDir) {
-  return {
-    name: 'copy-files',
-    async writeBundle() {
-      await mkdir(outDir, { recursive: true });
-      await Promise.all(files.map((file) => copyFile(file, path.join(outDir, path.basename(file)))));
     },
   };
 }
@@ -107,7 +96,6 @@ export function createServiceConfig({ name, appDir }) {
       }),
       commonjs({ extensions: ['.js', '.ts'] }),
       json(),
-      copyFiles([path.join(appDir, 'Dockerfile')], outDir),
       productionManifest(name, outDir),
     ],
   };

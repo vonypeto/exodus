@@ -13,6 +13,11 @@
 **Acceptance criteria:** **Given** `pnpm infra:up` and both services **When** a member registers, an admin
 suspends them **Then** sign-in fails and the read model shows `SUSPENDED` within 5 seconds.
 
+Started: `docker compose --profile services up --build` runs migrations and every workload, and
+`tools/e2e/smoke.sh` covers register → login through the auth projection, `/accounts/me`, refresh and roles
+(not yet the suspension). Helm charts (`apps/*/helm`, `deploy/helm/exodus-lib`) and a k3s test deploy
+(`deploy/k8s/test/deploy.sh`) exist.
+
 ### 005.2 — CI pipeline
 
 **Acceptance criteria:** every pull request runs typecheck, lint, tests (MongoDB) and the PostgreSQL suites,

@@ -77,9 +77,10 @@ Feature-based, not type-based:
 
 ```
 apps/<service>/src/
-  apps/app/                  controllers, DTOs (mode: app); dispatches integration events
+  apps/app/                  controllers, DTOs (mode: app); dispatches async events for side effects
   apps/async-event/          <domain>-async-event.service.ts consumers (mode: asyncevent)
-  apps/<name>-projection/    module, handlers/<event>.handler.ts (one per event), libs/types.ts (mode: projection)
+  apps/<name>-projection/    module, handlers/<event>.handler.ts (one per event), libs/types.ts (mode: projection);
+                             <name> is the source aggregate, also in another service (auth's account-projection)
   features/<x>/              <x>.service.ts (commands), <x>-query.service.ts (reads), module,
                              repositories/{<x>.repository.ts (entity + interface), mongodb/, postgresql/},
                              libs/{tokens.ts, config.ts}

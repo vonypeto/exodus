@@ -1,0 +1,53 @@
+# syntax=docker/dockerfile:1.7
+#
+# One Dockerfile for every image, built from the repository root:
+#   docker build --target service   --build-arg APP=auth    -t exodus/auth .
+#   docker build --target service   --build-arg APP=account -t exodus/account .
+#   docker build --target migration                         -t exodus/migration .
+# Dependencies come from pnpm-lock.yaml (reproducible); the bundles are built inside the image.
+
+ARG NODE_IMAGE=node:24-alpine
+
+FROM ${NODE_IMAGE} AS base
+# CI=true: pnpm never waits for a terminal prompt (e.g. before replacing node_modules).
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
+RUN corepack enable
+WORKDIR /repo
+
+# Download every package in the lockfile; this layer only changes when the lockfile does.
+# package.json comes too: its `packageManager` field pins the pnpm version corepack runs.
+FROM base AS fetch
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
+
+# Install offline from the fetched store, then build both service bundles.
+FROM fetch AS build
+COPY . .
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --offline --frozen-lockfile --ignore-scripts
+RUN pnpm nx run-many -t build -p @exodus/auth @exodus/account --skip-nx-cache
+
+# Runtime dependencies only (same lockfile, dev dependencies removed).
+FROM build AS prod-deps
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --offline --frozen-lockfile --ignore-scripts --prod
+
+# A service image: `--mode app | asyncevent | projection --projections <id>`.
+FROM ${NODE_IMAGE} AS service
+ARG APP
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=prod-deps /repo/node_modules ./node_modules
+COPY --from=build /repo/dist/${APP}/ ./
+# The readiness file (`./health`) is written here at startup, so the app user owns /app.
+RUN chown node:node /app
+USER node
+ENTRYPOINT ["node", "--enable-source-maps", "main.js"]
+CMD ["--mode", "app"]
+
+# Runs the timestamped migrations (TypeScript via @swc-node/register) and exits.
+FROM build AS migration
+ENV NODE_ENV=production
+USER node
+ENTRYPOINT ["node", "-r", "@swc-node/register", "apps/migration/src/main.ts"]
+CMD ["up", "--driver", "mongo"]

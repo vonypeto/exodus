@@ -1,0 +1,40 @@
+# Merges to main = development. Version: <package.json version>-dev.<run>, e.g. 0.1.0-dev.57.
+# DISABLED for now: manual only. To deploy every merge to main, uncomment the push trigger.
+name: main
+
+on:
+  # push:
+  #   branches: [main]
+  workflow_dispatch:
+    inputs:
+      services:
+        description: Space-separated services (migrations always run first)
+        default: auth account
+
+permissions:
+  id-token: write   # cloud login (OIDC) in deploy.yaml
+  contents: read
+
+concurrency:
+  group: deploy-development
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: version
+        run: echo "version=$(node -p 'require("./package.json").version')-dev.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: version
+    uses: ./.github/workflows/deploy.yaml
+    with:
+      environment: development
+      version: ${{ needs.version.outputs.version }}
+      ref: ${{ github.sha }}
+      services: ${{ inputs.services || 'auth account' }}
+    secrets: inherit

@@ -18,7 +18,8 @@ export type Account = Entity &
     updatedAt: Date;
   };
 
-export type CreateMemberAccountInput = Pick<Account, 'id' | 'email' | 'username'> & {
+export type RegisterMemberInput = Pick<Account, 'email' | 'username'> & {
+  password: string;
   roles?: AccountRole[];
 };
 

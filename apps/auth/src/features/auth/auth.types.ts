@@ -5,8 +5,6 @@ import { CredentialStatus } from '../credential/repositories/credential.reposito
 /** Request metadata stored on the session for auditing. */
 export type ClientInfo = { ip?: string; userAgent?: string };
 
-export type RegisterInput = { email: string; username: string; password: string };
-
 export type LoginInput = { identifier: string; password: string };
 
 export type TokenPair = {
@@ -17,12 +15,13 @@ export type TokenPair = {
   refreshToken: string;
 };
 
-/** A new member's identity (for the `MemberRegistered` event) and their first token pair. */
-export type Registration = {
-  account: ObjectId;
+export type CreateCredentialInput = {
+  id: ObjectId;
   email: string;
   username: string;
-  tokens: TokenPair;
+  passwordHash: string;
+  roles: AccountRole[];
+  createdAt?: Date;
 };
 
 export type Me = {

@@ -5,16 +5,11 @@ import supertest from 'supertest';
 import { ConfigService } from '@exodus/config';
 import { MongoTokens } from '@exodus/mongodb-repository';
 import { configureHttpApp } from '@exodus/nestjs-infra';
-import {
-  ProviderMock,
-  asyncEventDispatcherMocks,
-  redisMocks,
-  startMongoMemoryServer,
-} from '@exodus/testing';
+import { ProviderMock, redisMocks, startMongoMemoryServer } from '@exodus/testing';
 import { AppModule } from '../../src/apps/app/app.module';
 import { AuthTokens } from '../../src/features/auth/libs/tokens';
 import { InMemoryLoginThrottler } from '../../src/features/login-throttle/login-throttler';
-import { PasswordHasher } from '../../src/features/password/password-hasher';
+import { PasswordHasher } from '@exodus/password-hasher';
 import { AuthConfigKeys } from '../../src/libs/config';
 // --- PostgreSQL (uncomment with `setupPostgresFixture` below) -------------
 // import { PGlite } from '@electric-sql/pglite';
@@ -33,12 +28,10 @@ const TEST_SCRYPT_PARAMS = { N: 2 ** 10, r: 8, p: 1 };
 /**
  * Boots the real auth `AppModule` (controllers, guards, pipes, global filter,
  * services, MongoDB repositories) on a fresh database. Only external systems are
- * replaced: Kafka (`dispatch` records async events), Redis (throttling, locks)
- * and the cost of hashing.
+ * replaced: Redis (throttling, locks) and the cost of hashing.
  */
 export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
   const mongo = await startMongoMemoryServer();
-  const dispatcher = asyncEventDispatcherMocks();
 
   let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ConfigService)
@@ -49,7 +42,6 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
           [AuthConfigKeys.MongoUri]: mongo.uri(),
           AUTH_JWT_ISSUER: 'exodus-auth',
           AUTH_JWT_AUDIENCE: 'exodus',
-          KAFKA_BROKERS: 'localhost:19092',
           REDIS_ENDPOINT: 'redis://localhost:6399',
           REDLOCK_REDIS_ENDPOINTS: 'redis://localhost:6399',
         },
@@ -62,7 +54,7 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
     .overrideProvider(AuthTokens.PasswordHasher)
     .useValue(new PasswordHasher(TEST_SCRYPT_PARAMS));
 
-  for (const { type, value } of [...redisMocks(), ...dispatcher.mocks, ...(opts?.mocks ?? [])]) {
+  for (const { type, value } of [...redisMocks(), ...(opts?.mocks ?? [])]) {
     builder = builder.overrideProvider(type).useValue(value);
   }
 
@@ -77,7 +69,6 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
   return {
     module,
     request: supertest(app.getHttpServer()),
-    dispatch: dispatcher.dispatch,
     teardown: async () => {
       await app.close();
     },

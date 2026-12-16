@@ -60,9 +60,9 @@ services never share tables or collections.
 
 | Store | auth | account |
 |---|---|---|
-| MongoDB (active) | `AUTH_MONGODB_URI`: credentials, sessions | `ACCOUNT_MONGODB_URI`: accounts read model |
+| MongoDB (active) | `AUTH_MONGODB_URI`: credentials (projected from account events), sessions | `ACCOUNT_MONGODB_URI`: accounts read model |
 | PostgreSQL (ready) | `AUTH_POSTGRES_URI` | `ACCOUNT_POSTGRES_URI` |
-| Event store | — | `EVENT_STORE_MONGODB_URI` (or `EVENT_STORE_POSTGRESQL_URI`) |
+| Event store | `EVENT_STORE_MONGODB_URI`, projection mode only (projection checkpoints) | `EVENT_STORE_MONGODB_URI` (or `EVENT_STORE_POSTGRESQL_URI`) |
 
 ## Migrations
 

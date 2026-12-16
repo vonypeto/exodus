@@ -32,12 +32,14 @@ export type AccountProfile = {
 };
 
 /**
- * Event payloads are immutable and fan out to every consumer:
- * they must never carry secrets such as passwords or tokens.
+ * Event payloads are immutable and fan out to every consumer. A plaintext
+ * password or token never goes in an event. `passwordHash` (scrypt) is the one
+ * exception, as in Opexa: the auth projection builds sign-in credentials from it,
+ * and every other consumer ignores it (the account read model never stores it).
  */
 export type MemberAccountCreatedEvent = Event<
   EventType.MemberAccountCreated,
-  { email: string; username: string; roles: AccountRole[] }
+  { email: string; username: string; roles: AccountRole[]; passwordHash: string }
 >;
 
 export type MemberAccountProfileUpdatedEvent = Event<

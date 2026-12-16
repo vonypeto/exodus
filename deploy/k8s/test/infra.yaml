@@ -1,0 +1,120 @@
+# Minimal, throw-away infrastructure for a test cluster (k3s, kind…): one Redpanda broker,
+# a single-node MongoDB replica set (the event store uses transactions) and Redis.
+# Data lives in emptyDir volumes: deleting the namespace deletes everything.
+# Production uses managed Kafka/MongoDB/Redis instead; the service charts only need their URIs.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redpanda
+spec:
+  serviceName: redpanda
+  replicas: 1
+  selector: { matchLabels: { app: redpanda } }
+  template:
+    metadata: { labels: { app: redpanda } }
+    spec:
+      containers:
+        - name: redpanda
+          image: docker.redpanda.com/redpandadata/redpanda:v24.3.18
+          args:
+            - redpanda
+            - start
+            - --mode=dev-container
+            - --smp=1
+            - --memory=512M
+            - --kafka-addr=internal://0.0.0.0:9092
+            - --advertise-kafka-addr=internal://redpanda-0.redpanda:9092
+            - --set
+            - redpanda.auto_create_topics_enabled=true
+          ports: [{ name: kafka, containerPort: 9092 }]
+          readinessProbe:
+            exec: { command: ["sh", "-c", "rpk cluster health | grep -E 'Healthy:.+true'"] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 640Mi }
+            limits: { memory: 1Gi }
+          volumeMounts: [{ name: data, mountPath: /var/lib/redpanda/data }]
+      volumes: [{ name: data, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redpanda
+spec:
+  clusterIP: None
+  selector: { app: redpanda }
+  ports: [{ name: kafka, port: 9092 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongodb
+spec:
+  serviceName: mongodb
+  replicas: 1
+  selector: { matchLabels: { app: mongodb } }
+  template:
+    metadata: { labels: { app: mongodb } }
+    spec:
+      containers:
+        - name: mongodb
+          image: mongo:7
+          args: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
+          ports: [{ name: mongo, containerPort: 27017 }]
+          readinessProbe:
+            # Initiates the single-node replica set on first start, then reports its health.
+            exec:
+              command:
+                - sh
+                - -c
+                - >-
+                  mongosh --quiet --eval "try { rs.status().ok } catch (e) {
+                  rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb-0.mongodb:27017' }] }).ok }" | grep -q 1
+            periodSeconds: 5
+            timeoutSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          volumeMounts: [{ name: data, mountPath: /data/db }]
+      volumes: [{ name: data, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+spec:
+  clusterIP: None
+  # rs.initiate needs the pod's own DNS name before the pod is ready.
+  publishNotReadyAddresses: true
+  selector: { app: mongodb }
+  ports: [{ name: mongo, port: 27017 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: redis } }
+  template:
+    metadata: { labels: { app: redis } }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["redis-server", "--save", "", "--appendonly", "no"]
+          ports: [{ name: redis, containerPort: 6379 }]
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector: { app: redis }
+  ports: [{ name: redis, port: 6379 }]

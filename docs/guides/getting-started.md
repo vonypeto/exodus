@@ -1,66 +1,96 @@
-# Getting started
+# Getting started: develop, deploy and test locally
+
+Run every command from the repository root. On Windows, use a WSL (Ubuntu) terminal; Docker
+commands need Docker Desktop's WSL integration (Settings → Resources → WSL integration → Ubuntu).
 
 ## Prerequisites
 
-- Node.js **≥ 24 LTS** (`nvm use`, reads `.nvmrc`), pnpm **≥ 10** (`corepack enable`)
-- Docker (only to run Kafka/Redis/MongoDB/PostgreSQL locally; tests don't need it)
+- Node.js **≥ 24** (`nvm use` reads `.nvmrc`), pnpm **≥ 10** (`corepack enable`)
+- Docker, for Kafka/Redis/MongoDB/PostgreSQL and the containers (unit and integration tests don't need it)
 
-## 1. Install and verify
-
-```bash
-pnpm install
-pnpm typecheck
-pnpm test          # unit + integration (starts an in-memory mongod; first run downloads it, ~80 MB)
-```
-
-## 2. Configure
+## 1. Install and configure (once)
 
 ```bash
-cp .env.sample .env
+nvm use && corepack enable && pnpm install
+cp .env.sample .env        # every key is documented there; dev commands load it with --env-file
 ```
 
-Every key is documented in `.env.sample`. Dev commands load `.env` via `node --env-file=.env`.
-In development the auth service generates an ephemeral signing key; set `AUTH_JWT_PRIVATE_KEY` in any shared
-environment so tokens survive restarts:
+The auth service generates a temporary signing key when `AUTH_JWT_PRIVATE_KEY` is empty, so tokens die on
+restart. To keep them, put a key in `.env`:
 
 ```bash
 openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt
 ```
 
-## 3. Start infrastructure
+## 2. Develop (hot reload)
 
 ```bash
-pnpm infra:up      # Redpanda x3, Redis, MongoDB, PostgreSQL
-pnpm migrate -- --driver=mongo
+pnpm infra:up              # Redpanda x3, Redis, MongoDB (replica set), PostgreSQL
+pnpm migrate               # timestamped migrations (MongoDB; `-- --driver=postgres` for PostgreSQL)
 ```
 
-Ports: Kafka `localhost:9192-9194`, Redis `6380`, MongoDB `27018`, PostgreSQL `5433`, Adminer `8080`
-(`docker compose --profile tools up adminer`).
+Then the service modes, one terminal each or all at once:
 
-## 4. Run the services
+| Command | Process |
+|---|---|
+| `pnpm nx dev @exodus/auth` | auth HTTP API, http://localhost:3002 |
+| `pnpm nx dev:projection @exodus/auth` | auth's account projection (sign-in credentials) |
+| `pnpm nx dev @exodus/account` | account HTTP API, http://localhost:3001 |
+| `pnpm nx dev:projection @exodus/account` | account read model + the broker that routes events |
+| `pnpm nx dev:asyncevent @exodus/account` | async-event side effects (welcome flow) |
 
 ```bash
-pnpm nx dev @exodus/auth                 # http://localhost:3002
-pnpm nx dev @exodus/account              # http://localhost:3001
-pnpm nx dev:projection @exodus/account   # builds the accounts read model
-pnpm nx dev:asyncevent @exodus/auth           # reacts to account status changes
+pnpm nx run-many -t dev dev:projection dev:asyncevent -p @exodus/auth @exodus/account
 ```
 
-## 5. Try it
+Registration needs both projections: without them a new member gets `401` on login.
+
+Ports: Kafka `localhost:9192-9194`, Redis `6380`, MongoDB `27018`, PostgreSQL `5433`. Each can be moved with an
+env var (e.g. `MONGODB_PORT=27019 pnpm infra:up`). Adminer: `docker compose --profile tools up adminer` (`8080`).
+
+## 3. Deploy locally (containers)
+
+The same images as Kubernetes, built from the root `Dockerfile`, with health checks and migrations first:
+
+| Command | Starts |
+|---|---|
+| `pnpm docker:up` | infrastructure + migrations + every service workload |
+| `pnpm docker:up:account` | account app + projection + async-event (+ infrastructure, migrations); signed-in routes also need auth |
+| `pnpm docker:up:auth` | auth app + projection (+ infrastructure, migrations) |
+| `pnpm docker:down` | stops everything |
+
+Logs: `docker compose logs -f <service>` (e.g. `auth-projection`); status: `docker compose ps`.
+
+Kubernetes on a throw-away single-node cluster (k3s/kind with Docker): `pnpm deploy:k8s:test [auth|account]`
+creates the namespace, test infrastructure, secrets, the migration Job and the charts, then runs the smoke
+test; `pnpm deploy:k8s:test --delete` removes it all. Real environments: [environments.md](environments.md).
+
+Each image build adds about 1 GB of Docker build cache. On a shared or small machine, clean up afterwards:
+`docker builder prune -f` (and `pnpm deploy:k8s:test --delete` when the test cluster is no longer needed).
+
+## 4. Test
+
+| Command | What | Needs |
+|---|---|---|
+| `pnpm typecheck` / `pnpm lint` | types, lint | nothing |
+| `pnpm test` | unit + integration (real Nest apps on an in-memory MongoDB replica set) | nothing (first run downloads `mongod`, ~80 MB) |
+| `TEST_RETRIES=0 pnpm test` | same, retries off: use it to validate a change | nothing |
+| `pnpm test:postgres` | PostgreSQL suites (PGlite), after uncommenting the fixtures | nothing |
+| `pnpm test:e2e` | end-to-end smoke test against running services | services from step 2 or 3 |
+
+`pnpm test:e2e` (`tools/e2e/smoke.sh`, defaults `AUTH_URL=http://localhost:3002`,
+`ACCOUNT_URL=http://localhost:3001`) registers a member, waits until login works through the auth projection,
+then checks `/auth/me`, `/accounts/me`, refresh rotation and reuse, a taken email (409) and roles (401/403).
+
+Try it by hand:
 
 ```bash
-curl -s localhost:3002/auth/register -H 'content-type: application/json' \
-  -d '{"email":"ada@example.com","username":"ada","password":"correct horse battery staple"}'
-# -> { "tokenType": "Bearer", "accessToken": "…", "refreshToken": "…", "expiresIn": 900 }
-
+curl -s localhost:3001/accounts/register -H 'content-type: application/json' \
+  -d '{"email":"ada@example.com","username":"ada","password":"correct horse battery staple"}'   # 201
+curl -s localhost:3002/auth/login -H 'content-type: application/json' \
+  -d '{"identifier":"ada","password":"correct horse battery staple"}'   # tokens (401 for a moment first)
 curl -s localhost:3001/accounts/me -H "authorization: Bearer <accessToken>"
 ```
 
-See [api/auth.md](../api/auth.md) and [api/account.md](../api/account.md) for every endpoint.
-
-## 6. Build images
-
-```bash
-pnpm nx build @exodus/auth && pnpm nx docker:build @exodus/auth
-docker compose --profile services up
-```
+Every endpoint: [api/auth.md](../api/auth.md), [api/account.md](../api/account.md). How to prove a change
+works: [validation.md](validation.md). CI runs the same checks: `.github/workflows/ci.yaml` (manual only for now).

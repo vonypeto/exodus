@@ -4,14 +4,19 @@
 
 | | Domain events (Arque) | Integration events (async-event module) |
 |---|---|---|
-| Purpose | Source of truth for an aggregate's state | Tell *other* services something happened |
-| Example | `MemberAccountCreated`, `MemberAccountStatusChanged` | `AccountCreated`, `AccountStatusChanged` |
+| Purpose | Source of truth for an aggregate's state; state other services must own | Side effects after something happened |
+| Example | `MemberAccountCreated`, `MemberAccountStatusChanged` | `AccountCreated` (welcome email, CRM, analytics) |
 | Defined in | `@exodus/common` `EventType` (numeric, permanent) | `@exodus/common` `AccountAsyncEventType` (`types/async-event/`) |
 | Stored | Event store (Mongo or Postgres), immutable | Kafka topic `async-event-<context>` only |
-| Consumed by | Projections of the *same* service | `async` mode of other services |
+| Consumed by | Projections: the owner's read model and other services' state (auth's `auth.projection.account` builds credentials) | `asyncevent` mode of the target services |
 | Guarantee | At-least-once to projections; dedup by aggregate version | At-least-once; Redis dedup by event id (TTL) |
 
-Services never read another service's event store — that would couple their internals.
+Creating or changing state is a command on an aggregate; see [ADR 0009](../adr/0009-services-communicate-through-async-events.md)
+for where each mechanism is used. Other services consume a service's domain events only through a projection;
+they never query its read model.
+
+Async events name their targets at the dispatch: `dispatcher.dispatch([AsyncEventContexts.Account], event)`.
+Each context is one topic, so `[Account, Wallet]` sends one message per service.
 
 ## Event sourcing write path
 
@@ -22,8 +27,9 @@ sequenceDiagram
     participant AG as Arque aggregate
     participant ES as Event store
     participant K as Kafka exodus.main
-    participant B as Broker
+    participant B as Broker (account projection mode)
     participant P as Projection
+    participant AP as Auth projection
 
     S->>AG: process(command, ctx = account id)
     AG->>AG: command handler (rules) -> events
@@ -31,8 +37,12 @@ sequenceDiagram
     AG->>K: publish events (partition by ctx)
     K->>B: route to projection streams
     B->>P: exodus.account.projection.account
+    B->>AP: exodus.auth.projection.account
     P->>P: skip if version <= checkpoint, apply, save checkpoint
 ```
+
+The broker runs in the account service's projection workload, so auth's projection receives nothing while that
+workload is down.
 
 Partition key = aggregate id, so events of one account stay ordered.
 

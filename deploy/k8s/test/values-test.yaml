@@ -1,0 +1,15 @@
+# Overrides for the throw-away test cluster (shared by the auth, account and migration charts):
+# images built and imported on the node, one replica each, no autoscaling.
+image:
+  tag: local
+  pullPolicy: Never
+
+env:
+  NODE_ENV: development
+  LOG_FORMAT: json
+
+workloads:
+  app:
+    replicas: 1
+    autoscaling: { enabled: false }
+    podDisruptionBudget: { enabled: false }

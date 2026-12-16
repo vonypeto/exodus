@@ -1,12 +1,13 @@
 import '../setup';
-import { registerUser } from '../helpers/register-user';
+import { generateSignedInUser } from '../helpers/generate-signed-in-user';
 import { setupFixture } from './fixture';
 
 describe('GET /auth/me', () => {
   test.concurrent('returns the signed-in identity without secrets', async () => {
-    const { request, teardown } = await setupFixture();
+    const fixture = await setupFixture();
+    const { request, teardown } = fixture;
     try {
-      const { input, tokens } = await registerUser(request);
+      const { input, tokens } = await generateSignedInUser(fixture);
 
       const me = await request.get('/auth/me').set('Authorization', `Bearer ${tokens.accessToken}`).expect(200);
 
@@ -18,7 +19,8 @@ describe('GET /auth/me', () => {
   });
 
   test.concurrent('rejects a missing token', async () => {
-    const { request, teardown } = await setupFixture();
+    const fixture = await setupFixture();
+    const { request, teardown } = fixture;
     try {
       await request.get('/auth/me').expect(401);
     } finally {
@@ -27,9 +29,10 @@ describe('GET /auth/me', () => {
   });
 
   test.concurrent('rejects a refresh token used as an access token', async () => {
-    const { request, teardown } = await setupFixture();
+    const fixture = await setupFixture();
+    const { request, teardown } = fixture;
     try {
-      const { tokens } = await registerUser(request);
+      const { tokens } = await generateSignedInUser(fixture);
 
       await request.get('/auth/me').set('Authorization', `Bearer ${tokens.refreshToken}`).expect(401);
     } finally {

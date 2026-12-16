@@ -20,7 +20,7 @@ export const REDLOCK_SETTINGS: Partial<RedlockSettings> = {
   retryJitter: 200,
 };
 
-/** Opens a Redis client for `endpoint` with the shared credentials. */
+/** Opens a Redis client for `endpoint` (`rediss://…` = TLS) with the shared credentials. */
 export function connectRedis(endpoint: string, config: ConfigService): Redis {
   return new Redis(endpoint, {
     username: config.getString(RedisConfigKeys.Username, { optional: true }),

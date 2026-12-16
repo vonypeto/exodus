@@ -1,0 +1,52 @@
+# Checks, unit + integration tests, builds, then the whole stack in Docker with the end-to-end smoke
+# test (the same commands as docs/guides/getting-started.md).
+# DISABLED for now: manual only. To run on every PR and push to main, uncomment the triggers below.
+name: ci
+
+on:
+  workflow_dispatch:
+  # pull_request:
+  # push:
+  #   branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - name: unit + integration tests (retries off)
+        run: pnpm test --maxWorkers=2
+        env:
+          TEST_RETRIES: '0'
+      - name: build bundles
+        run: pnpm nx run-many -t build -p @exodus/auth @exodus/account
+
+  e2e:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: start the stack (images, infrastructure, migrations, every workload)
+        run: docker compose --profile services up -d --build --wait --wait-timeout 600
+      - name: smoke test
+        run: bash tools/e2e/smoke.sh
+        env:
+          WAIT_SECONDS: '60'
+      - name: logs on failure
+        if: failure()
+        run: docker compose --profile services logs --tail 200
+      - name: stop
+        if: always()
+        run: docker compose --profile services down -v

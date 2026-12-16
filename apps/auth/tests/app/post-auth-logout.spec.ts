@@ -1,12 +1,13 @@
 import '../setup';
-import { registerUser } from '../helpers/register-user';
+import { generateSignedInUser } from '../helpers/generate-signed-in-user';
 import { setupFixture } from './fixture';
 
 describe('POST /auth/logout', () => {
   test.concurrent('revokes the session so its refresh token stops working', async () => {
-    const { request, teardown } = await setupFixture();
+    const fixture = await setupFixture();
+    const { request, teardown } = fixture;
     try {
-      const { tokens } = await registerUser(request);
+      const { tokens } = await generateSignedInUser(fixture);
 
       await request.post('/auth/logout').set('Authorization', `Bearer ${tokens.accessToken}`).expect(204);
 
@@ -17,7 +18,8 @@ describe('POST /auth/logout', () => {
   });
 
   test.concurrent('requires an access token', async () => {
-    const { request, teardown } = await setupFixture();
+    const fixture = await setupFixture();
+    const { request, teardown } = fixture;
     try {
       await request.post('/auth/logout').expect(401);
     } finally {

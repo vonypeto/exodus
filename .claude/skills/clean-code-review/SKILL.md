@@ -34,9 +34,12 @@ Review `git diff main...HEAD` (or the files given). Report **Blocker / Should fi
 - Small functions with one level of abstraction; early returns over nested `if`s.
 - No magic numbers/strings → named constants; no dead or commented-out code (except the Mongo/Postgres
   switch blocks); no `console.log`.
-- Comments explain *why*, not *what*; public APIs have a one-line doc comment.
-- Feature-based folders; single source of truth for config and types (`@exodus/common`).
-- Tests cover new behaviour (unit with in-memory fakes; integration for HTTP/DB edges).
+- Simple over clever. Comments explain a non-obvious *why*; flag redundant ones that restate the code.
+- Opexa layout: tokens in `libs/tokens.ts`, config keys/options in `libs/config.ts`, errors in
+  `packages/common/src/errors/`, DB modules inline in entry modules (Mongo active, Postgres commented),
+  cross-service types in `@exodus/common`, ids via `ObjectId.generate(ObjectType.X)`.
+- Tests cover new behaviour (unit with in-memory fakes; integration via `setupFixture()`, data from
+  `generate*` helpers).
 
 ## Output format
 

@@ -1,5 +1,6 @@
 import { StreamAdapter, Subscriber } from '../../core';
 import { Kafka, Producer, logLevel } from 'kafkajs';
+import type { SASLOptions } from 'kafkajs';
 import { deserialize, serialize } from './libs/serialization';
 import { murmurHash } from 'ohash';
 import { debug } from 'debug';
@@ -12,6 +13,9 @@ import { inspect } from 'util';
 type Options = {
   prefix: string;
   brokers: string[];
+  /** Optional TLS/SASL (unset = plaintext, no authentication). */
+  ssl?: boolean;
+  sasl?: { mechanism: 'plain' | 'scram-sha-256' | 'scram-sha-512'; username: string; password: string };
   serializers?: Serializer<unknown, unknown>[];
   minBytes: number;
   maxBytes: number;
@@ -43,6 +47,8 @@ export class KafkaStreamAdapter implements StreamAdapter {
     this.opts = {
       prefix: opts?.prefix ?? 'arque',
       brokers: opts?.brokers ?? ['localhost:9092'],
+      ssl: opts?.ssl,
+      sasl: opts?.sasl,
       minBytes: opts?.minBytes ?? 1,
       maxBytes: opts?.maxBytes ?? 1024 * 1024 * 10,
       maxBytesPerPartition: opts?.maxBytesPerPartition ?? 1024 * 1024 * 2,
@@ -50,6 +56,8 @@ export class KafkaStreamAdapter implements StreamAdapter {
 
     this.kafka = new Kafka({
       brokers: this.opts.brokers,
+      ssl: this.opts.ssl,
+      sasl: this.opts.sasl as SASLOptions | undefined,
       logLevel: logLevel.INFO,
     });
 
@@ -220,10 +228,10 @@ export class KafkaStreamAdapter implements StreamAdapter {
       }),
     });
 
-    this.logger.verbose(`events sent: duration=${Date.now() - timestamp.getTime()} events="${inspect(params, {
-      breakLength: Infinity,
-      compact: true,
-    })}"`);
+    // Streams and counts only: event bodies can carry personal data and password hashes.
+    this.logger.verbose(
+      `events sent: duration=${Date.now() - timestamp.getTime()} ${params.map(({ stream, events }) => `${stream}=${events.length}`).join(' ')}`
+    );
   }
 
   async close(): Promise<void> {

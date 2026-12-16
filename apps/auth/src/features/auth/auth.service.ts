@@ -1,17 +1,16 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ObjectId } from '@exodus/object-id';
+import { ObjectType } from '@exodus/shared';
 import { DuplicateKeyError } from '@exodus/repository';
 import {
   AccountDisabledError,
-  AccountRole,
-  IdentityTakenError,
   InvalidCredentialsError,
   InvalidRefreshTokenError,
 } from '@exodus/common';
 import { Credential, CredentialStatus } from '../credential/repositories/credential.repository';
 import type { CredentialRepository } from '../credential/repositories/credential.repository';
 import type { LoginThrottler } from '../login-throttle/login-throttler';
-import { PasswordHasher } from '../password/password-hasher';
+import { PasswordHasher } from '@exodus/password-hasher';
 import type { SessionRepository } from '../session/repositories/session.repository';
 import type { Session } from '../session/repositories/session.repository';
 import {
@@ -26,14 +25,13 @@ import type { AuthSettings } from './libs/config';
 import type {
   ClientInfo,
   LoginInput,
+  CreateCredentialInput,
   Me,
-  RegisterInput,
-  Registration,
   TokenPair,
 } from './auth.types';
 import { AuthTokens } from './libs/tokens';
 
-/** Authentication use cases: register, login, refresh, logout, me. */
+/** Authentication use cases: login, refresh, logout, me; credentials come from the account projection. */
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -53,47 +51,28 @@ export class AuthService {
   ) {}
 
   /**
-   * Creates the credential and the first session. The account itself is created
-   * by the account service when it consumes `MemberRegistered`, which the
-   * controller dispatches; if that dispatch fails it calls `cancelRegistration`.
+   * From `MemberAccountCreated` (account projection). Replays are fine: an existing
+   * credential with the same id means "already applied".
    */
-  async register(input: RegisterInput, client: ClientInfo): Promise<Registration> {
-    const email = normalizeIdentifier(input.email);
-    const username = normalizeIdentifier(input.username);
-    if (
-      (await this.credentials.exists({ email })) ||
-      (await this.credentials.exists({ username }))
-    ) {
-      throw new IdentityTakenError();
-    }
-
+  async createCredential(input: CreateCredentialInput): Promise<void> {
     const now = new Date();
-    const credential: Credential = {
-      id: ObjectId.generate(),
-      email,
-      username,
-      passwordHash: await this.hasher.hash(input.password),
-      status: CredentialStatus.ACTIVE,
-      roles: [AccountRole.Member],
-      createdAt: now,
-      updatedAt: now,
-    };
-    await this.createCredential(credential);
-
-    const tokens = await this.startSession(credential, client);
-    return { account: credential.id, email, username, tokens };
-  }
-
-  /** Compensation when `MemberRegistered` cannot be published: the user can register again. */
-  async cancelRegistration(accountId: ObjectId): Promise<void> {
     try {
-      await this.sessions.updateMany({ account: accountId, revokedAt: null }, { revokedAt: new Date() });
-      await this.credentials.deleteById(accountId);
-      this.logger.warn(`registration cancelled: account=${accountId.toString()}`);
+      await this.credentials.create({
+        id: input.id,
+        email: input.email,
+        username: input.username,
+        passwordHash: input.passwordHash,
+        roles: input.roles,
+        status: CredentialStatus.ACTIVE,
+        createdAt: input.createdAt ?? now,
+        updatedAt: now,
+      });
     } catch (error) {
-      // Left behind: a credential without an account. Find it by this id and delete it.
-      this.logger.error(`registration cancel failed, needs cleanup: account=${accountId.toString()}`);
-      throw error;
+      if (!(error instanceof DuplicateKeyError)) throw error;
+      if (!(await this.credentials.exists({ id: input.id }))) {
+        // Another credential holds this email/username: the account side let a duplicate through.
+        this.logger.error(`credential not created, identity already used: account=${input.id.toString()}`);
+      }
     }
   }
 
@@ -182,15 +161,6 @@ export class AuthService {
 
   // ---- helpers ---------------------------------------------------------------
 
-  private async createCredential(credential: Credential) {
-    try {
-      await this.credentials.create(credential);
-    } catch (error) {
-      if (error instanceof DuplicateKeyError) throw new IdentityTakenError();
-      throw error;
-    }
-  }
-
   private findByIdentifier(identifier: string) {
     return identifier.includes('@')
       ? this.credentials.findOne({ email: identifier })
@@ -212,7 +182,7 @@ export class AuthService {
   }
 
   private newSession(account: ObjectId, client: ClientInfo, family?: ObjectId) {
-    const id = ObjectId.generate();
+    const id = ObjectId.generate(ObjectType.Session);
     const secret = createRefreshSecret();
     const now = new Date();
     const session: Session = {

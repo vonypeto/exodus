@@ -2,6 +2,9 @@
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| Test cluster pods `Evicted` / `ErrImageNeverPull` | Node low on disk: the kubelet evicts pods and deletes the locally imported images | Free disk (`docker builder prune -f`), then `pnpm deploy:k8s:test` again |
+| Duplicate email accepted (201) on the test cluster | Test MongoDB restarted on emptyDir: data and the migrations' unique indexes are gone | Re-run `pnpm deploy:k8s:test` (re-applies migrations); real environments use standalone MongoDB |
+| Disk fills up on a build host | Every image build adds ~1 GB of build cache | `docker builder prune -f` after test builds |
 | Rollup: `"X" is not exported by …` for an interface/type | SWC emits decorator metadata for a type-only import used in a decorated constructor/method | Change to `import type { X }` |
 | Bundle starts but DI fails / `Nest can't resolve dependencies` with `Object` | Decorator metadata not emitted | Build must use `tsconfig.base.json` (`emitDecoratorMetadata`), as `tools/rollup/service.config.mjs` does |
 | `TypeError: Redlock is not a constructor` in a bundle | CJS default-import interop | Keep `output.interop: 'auto'` in the rollup config |
@@ -10,12 +13,12 @@
 | First test run hangs ~1 min | `mongodb-memory-server` downloading `mongod` | Wait once; cached in `~/.cache/mongodb-binaries` |
 | `401 invalid or expired token` on account service | Wrong `AUTH_JWKS_URL`/issuer/audience, or auth restarted with an ephemeral key | Set `AUTH_JWT_PRIVATE_KEY`; check the three `AUTH_*` values match |
 | `429 Too Many Requests` on login | Throttling (5 failures / 15 min / identifier) | Wait `Retry-After` seconds or delete `auth:login-failures:<id>` in Redis (dev) |
-| Register returns `503 REGISTRATION_UNAVAILABLE` (can take ~30 s while the producer retries) | `MemberRegistered` could not be published (Kafka down); the credential was rolled back | Check `KAFKA_BROKERS` and broker health; retry. A log `registration cancel failed, needs cleanup: account=<id>` means delete that credential by id |
-| App mode does not finish starting (`service started` never logged) | The Kafka producer connects at startup (auth and account app modes) | Start the brokers (`pnpm infra:up`) or fix `KAFKA_BROKERS` |
-| A suspension did not block sign-in, admin got `500` | `AccountStatusChanged` dispatch failed after the status changed | Repeat the same `PATCH /accounts/:id/status`: it re-sends the event |
+| App mode does not finish starting (`service started` never logged) | The Kafka producer connects at startup (account app mode) | Start the brokers (`pnpm infra:up`) or fix `KAFKA_BROKERS` |
+| Login `401` right after `POST /accounts/register` | Auth's account projection has not created the credential yet: `auth-projection` not running or lagging, or `account-projection` (which runs the broker) is down | Retry after a moment; check both projection workloads and their lag. Persistent for one member: look for `credential not created, identity already used` in auth's logs |
+| A suspension did not block sign-in | Auth's projection has not processed `MemberAccountStatusChanged` yet | Same checks as above; it applies on catch-up |
+| Log `AccountCreated not dispatched (welcome flow skipped)` | Kafka rejected the async event after the member was created (request still `201`) | Check `KAFKA_BROKERS`; re-run the side effect for that account if needed |
 | An async-event consumer keeps restarting, its lag grows | A handler throws on every attempt (it is retried forever) | Find `will be retried` in the logs; fix the cause, or make the handler catch that permanent error and return |
-| `GET /accounts/me` is `404` right after register | The account consumer has not processed `MemberRegistered` yet (or `account-asyncevent` is not running) | Check the `account` `--mode asyncevent` workload and its consumer lag |
-| `/accounts/me` lags after register | Projection hasn't processed the event yet | Service falls back to the aggregate; check the projection process is running |
+| `/accounts/me` lags after a change | The account projection hasn't processed the event yet | A missing row falls back to the aggregate, a stale row does not; check the `account-projection` workload is running |
 | `migrations are locked` | A previous run crashed holding the lock | Mongo: delete `_migrations/__lock__`; Postgres: the advisory lock drops with the session |
 | Kafka clients connect then hang | Wrong advertised listener | Host processes use `localhost:919N`; containers use `redpanda-N:9092` |
 | Jest: `Missing required sub-document 'driver' in the client metadata document` | MongoDB driver 7 (Mongoose 9) handshake inside Jest | Keep Mongoose 8 / driver 6 (EPIC-004) |

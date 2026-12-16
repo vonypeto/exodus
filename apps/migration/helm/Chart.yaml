@@ -1,0 +1,10 @@
+apiVersion: v2
+name: migration
+description: exodus database migrations — a Job per release; deploy it (and wait) before the service charts
+type: application
+version: 0.1.0
+appVersion: "latest"
+dependencies:
+  - name: exodus-lib
+    version: 0.1.0
+    repository: file://../../../deploy/helm/exodus-lib

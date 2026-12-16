@@ -1,33 +1,67 @@
-import { Body, Controller, Get, NotFoundException, Param, Patch, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { AsyncEventDispatcherService } from '@exodus/async-event-module';
-import { CurrentUser, Roles } from '@exodus/auth-guard';
+import { CurrentUser, Public, Roles } from '@exodus/auth-guard';
 import type { AuthUser } from '@exodus/auth-guard';
-import { AccountAsyncEventTargets, AccountAsyncEventType, AccountRole } from '@exodus/common';
-import type { AccountStatusChangedAsyncEvent } from '@exodus/common';
+import { AccountAsyncEventType, AccountRole, AsyncEventContexts } from '@exodus/common';
+import type { AccountCreatedAsyncEvent } from '@exodus/common';
 import { ParseObjectIdPipe } from '@exodus/nestjs-infra';
 import { ObjectId } from '@exodus/object-id';
+import { ObjectType } from '@exodus/shared';
 import type { Connection } from '@exodus/repository';
-import { AccountQueryService } from '../../../features/account/account-query.service';
 import { AccountService } from '../../../features/account/account.service';
 import type { Account } from '../../../features/account/repositories/account.repository';
-import { ChangeStatusDto, ListAccountsQueryDto, UpdateProfileDto } from '../dto/account.dto';
+import {
+  ChangeStatusDto,
+  CreateMemberDto,
+  ListAccountsQueryDto,
+  RegisterMemberDto,
+  UpdateProfileDto,
+} from '../dto/account.dto';
+import { DataloaderService } from '../dataloader.service';
+import type { DataloaderContext } from '../dataloader.service';
 
-/**
- * Public account API. Every route requires a valid access token (global guard).
- * Commands go to `AccountService`, reads to `AccountQueryService` (CQRS);
- * domain errors are mapped to HTTP by the global `AllExceptionsFilter`.
- */
+/** Every route needs an access token except `register`. */
 @Controller('accounts')
 export class AccountController {
+  private readonly logger = new Logger(AccountController.name);
+
   constructor(
     private readonly accounts: AccountService,
-    private readonly queries: AccountQueryService,
+    private readonly dataloaders: DataloaderService,
     private readonly dispatcher: AsyncEventDispatcherService
   ) {}
 
+  /** Sign-in (`POST /auth/login`) works once auth's projection has the account. */
+  @Post('register')
+  @Public()
+  @HttpCode(HttpStatus.CREATED)
+  async register(@Body() { email, username, password }: RegisterMemberDto): Promise<Account> {
+    return this.created(await this.accounts.registerMember({ email, username, password }));
+  }
+
+  @Post()
+  @Roles(AccountRole.Admin)
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body() input: CreateMemberDto): Promise<Account> {
+    return this.created(await this.accounts.registerMember(input));
+  }
+
   @Get('me')
-  async me(@CurrentUser() user: AuthUser): Promise<Account> {
-    return this.getOrThrow(user.id);
+  async me(@CurrentUser() user: AuthUser, @Req() request: DataloaderContext): Promise<Account> {
+    return this.getOrThrow(request, user.id);
   }
 
   @Patch('me')
@@ -42,41 +76,51 @@ export class AccountController {
   @Get()
   @Roles(AccountRole.Admin)
   async list(@Query() query: ListAccountsQueryDto): Promise<Connection<Account>> {
-    return this.queries.list(query);
+    return this.accounts.list(query);
   }
 
   @Get(':id')
   @Roles(AccountRole.Admin)
-  async findById(@Param('id', ParseObjectIdPipe) id: ObjectId): Promise<Account> {
-    return this.getOrThrow(id);
+  async findById(
+    @Param('id', ParseObjectIdPipe) id: ObjectId,
+    @Req() request: DataloaderContext
+  ): Promise<Account> {
+    return this.getOrThrow(request, id);
   }
 
+  /** No async event: auth's projection reacts to `MemberAccountStatusChanged`. */
   @Patch(':id/status')
   @Roles(AccountRole.Admin)
   async changeStatus(
     @Param('id', ParseObjectIdPipe) id: ObjectId,
     @Body() input: ChangeStatusDto
   ): Promise<Account> {
-    const { account } = await this.accounts.changeStatus(id, input.status, input.reason);
+    return this.accounts.changeStatus(id, input.status, input.reason);
+  }
 
-    // Auth disables sign-in and revokes sessions (or re-enables). Sent even when the
-    // status did not change: auth's handling is idempotent, and repeating the request
-    // re-sends an event whose earlier dispatch failed.
-    await this.dispatcher.dispatch<AccountStatusChangedAsyncEvent>(
-      [...AccountAsyncEventTargets[AccountAsyncEventType.StatusChanged]],
-      {
-        id: ObjectId.generate(),
-        type: AccountAsyncEventType.StatusChanged,
-        payload: { account: id, status: account.status, reason: input.reason },
-        timestamp: new Date(),
-      },
-      { category: 'HIGH' }
-    );
+  /** The account already exists, so a failed side-effect dispatch is logged, not returned. */
+  private async created(account: Account): Promise<Account> {
+    await this.dispatcher
+      .dispatch<AccountCreatedAsyncEvent>(
+        [AsyncEventContexts.Account],
+        {
+          id: ObjectId.generate(ObjectType.Event),
+          type: AccountAsyncEventType.Created,
+          payload: { account: account.id, email: account.email, username: account.username },
+          timestamp: new Date(),
+        },
+        { category: 'LOW' }
+      )
+      .catch((error: unknown) =>
+        this.logger.warn(
+          `AccountCreated not dispatched (welcome flow skipped): account=${account.id.toString()} error=${String(error)}`
+        )
+      );
     return account;
   }
 
-  private async getOrThrow(id: ObjectId): Promise<Account> {
-    const account = await this.queries.findById(id);
+  private async getOrThrow(request: DataloaderContext, id: ObjectId): Promise<Account> {
+    const account = await this.dataloaders.dataloader(request, 'Account').load(id);
     if (!account) throw new NotFoundException('account not found');
     return account;
   }

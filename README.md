@@ -6,15 +6,13 @@ documentation plus AI-agent configuration so people and agents can pick it up qu
 
 ```mermaid
 flowchart LR
-    Client(["Client"]) -->|"register / login"| Auth["auth<br/>JWT ES256 + JWKS"]
-    Client -->|"Bearer token"| Account["account<br/>event-sourced"]
-    Auth -->|"MemberRegistered"| Kafka
+    Client(["Client"]) -->|"login"| Auth["auth<br/>JWT ES256 + JWKS"]
+    Client -->|"register, Bearer token"| Account["account<br/>event-sourced"]
     Account -.->|"verify via JWKS"| Auth
-    Account -->|"events"| Kafka[["Redpanda"]]
-    Kafka -->|"AccountStatusChanged"| Auth
-    Kafka -->|"MemberRegistered"| Account
+    Account -->|"domain events, AccountCreated"| Kafka[["Redpanda"]]
     Kafka --> Projection["account projection"]
-    Auth & Account & Projection --> DB[("MongoDB (active) / PostgreSQL")]
+    Kafka -->|"MemberAccountCreated, StatusChanged"| AuthProjection["auth projection<br/>credentials"]
+    Auth & Account & Projection & AuthProjection --> DB[("MongoDB (active) / PostgreSQL")]
     Auth --> Redis[("Redis")]
 ```
 
@@ -26,9 +24,11 @@ pnpm install
 pnpm typecheck && pnpm test          # no Docker needed
 cp .env.sample .env
 pnpm infra:up && pnpm migrate -- --driver=mongo
-pnpm nx dev @exodus/auth             # :3002
+pnpm nx dev @exodus/auth             # :3002  (+ the auth projection, see the guide)
 pnpm nx dev @exodus/account          # :3001  (+ dev:projection, dev:asyncevent)
 ```
+
+Whole stack in containers: `docker compose --profile services up --build`, then `tools/e2e/smoke.sh`.
 
 Full guide: [docs/guides/getting-started.md](docs/guides/getting-started.md).
 
@@ -36,14 +36,16 @@ Full guide: [docs/guides/getting-started.md](docs/guides/getting-started.md).
 
 | Path | Description |
 |---|---|
-| `apps/auth` | Register, login, refresh rotation with reuse detection, logout, JWKS, login throttling |
-| `apps/account` | Account aggregate (Arque), projection read model, admin status changes, internal API |
+| `apps/auth` | Login, refresh rotation with reuse detection, logout, JWKS, login throttling; credentials projected from account events |
+| `apps/account` | Registration and admin create on the account aggregate (Arque), projection read model, admin status changes |
 | `apps/migration` | `<unix-timestamp>-<name>.ts` migrations for MongoDB and PostgreSQL |
 | `packages/repository` | Driver-free `Repository<T>` contract, in-memory implementation, contract tests |
 | `packages/mongodb-repository` | MongoDB implementation (Mongoose) — **active** |
 | `packages/postgresql-repository` | PostgreSQL implementation (Drizzle ORM) |
 | `packages/nestjs-infra` | Service bootstrap (modes), Redis/Redlock, Arque & async-event options, HTTP conventions |
-| `packages/auth-guard` | Global JWT guard, `@Public`, `@Roles`, `@CurrentUser`, internal API key guard |
+| `packages/auth-guard` | Global JWT guard, `@Public`, `@Roles`, `@CurrentUser` |
+| `packages/password-hasher` | scrypt hashing (account hashes at registration, auth verifies at login) |
+| `Dockerfile`, `apps/*/helm`, `deploy/` | One image per service (`--target service`/`migration`), Helm charts + library chart, k8s test setup |
 | `packages/common` | Cross-service contracts: enums, event types, integration events |
 | `packages/arque`, `packages/async-event-module` | Event sourcing; Kafka async events with Redis delays/dedup |
 

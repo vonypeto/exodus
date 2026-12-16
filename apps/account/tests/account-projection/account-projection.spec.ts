@@ -36,6 +36,7 @@ describe('account projection', () => {
       type: AccountType.Member,
       status: AccountStatus.ACTIVE,
     });
+    expect(account).not.toHaveProperty('passwordHash');
     expect(await state.accounts.count()).toBe(1);
   });
 

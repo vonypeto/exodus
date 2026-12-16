@@ -1,0 +1,5 @@
+apiVersion: v2
+name: exodus-lib
+description: Shared Kubernetes templates for every exodus service chart (one place for workloads, probes and policies)
+type: library
+version: 0.1.0

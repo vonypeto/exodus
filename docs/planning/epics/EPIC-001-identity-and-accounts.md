@@ -11,20 +11,25 @@
 ### 001.1 — Register
 
 - **Status:** done
-- **As a** visitor **I want** to register with email, username and password **so that** I get an account and tokens.
+- **As a** visitor **I want** to register with email, username and password **so that** I get an account and
+  can sign in. **As an** admin **I want** to create a member (optionally with roles) the same way.
 
 **Acceptance criteria**
 
-1. **Given** a valid, unused email and username **When** I `POST /auth/register` **Then** I get `201` with an
-   access token (ES256, 15 min) and a refresh token, and `MemberRegistered` is published for the account service.
-2. **Given** a username or email already registered **When** I register **Then** I get `409 IDENTITY_TAKEN`.
+1. **Given** a valid, unused email and username **When** I `POST /accounts/register` **Then** I get `201` with the
+   account (no password or hash in the response), `MemberAccountCreated` (with the scrypt `passwordHash`) is
+   stored, and `AccountCreated` is dispatched to the account context.
+2. **Given** an email or username already registered (any case) **When** I register **Then** I get `409 IDENTITY_TAKEN`.
 3. **Given** invalid input **When** I register **Then** I get `400` naming the invalid fields.
-4. **Given** the account service is down **When** I register **Then** registration still succeeds; the account
-   is created when the account consumer catches up.
-5. **Given** `MemberRegistered` cannot be published **When** I register **Then** I get `503 REGISTRATION_UNAVAILABLE`,
-   nothing is left behind, and registering again with the same identity works.
+4. **Given** `AccountCreated` cannot be dispatched **When** I register **Then** I still get `201` (the failure is logged).
+5. **Given** an admin token **When** they `POST /accounts` with `roles` **Then** the member is created with those
+   roles; a member gets `403`, an anonymous caller `401`.
+6. **Given** auth's account projection has handled `MemberAccountCreated` **When** I `POST /auth/login` **Then** I get
+   a token pair; a replay of the event changes nothing.
 
-**Tests:** `apps/auth/tests/app/post-auth-register.spec.ts`, `apps/auth/src/features/auth/auth.service.spec.ts`
+**Tests:** `apps/account/tests/app/post-accounts-register.spec.ts`, `post-accounts.spec.ts`,
+`apps/account/src/features/account/aggregates/account.aggregate.spec.ts`,
+`apps/auth/tests/account-projection/account-projection.spec.ts`, `apps/auth/src/features/auth/auth.service.spec.ts`
 
 ### 001.2 — Sign in, refresh, sign out
 
@@ -47,19 +52,14 @@
 
 **Acceptance criteria**
 
-1. **Given** `MemberRegistered` **When** the account consumer handles it **Then** the account is created once and
-   `AccountCreated` (event id = account id) is dispatched; a redelivery creates nothing and re-sends the same
-   `AccountCreated`, so a failed dispatch is not lost and the welcome flow runs once; another identity on the
-   same id is logged and skipped.
-2. **Given** a member token **When** I `GET /accounts/me` once the account consumer has handled
-   `MemberRegistered` **Then** I see my account, even before the projection has caught up (before the consumer
-   runs it is `404`).
-3. **Given** the account consumer's handler fails (e.g. a database error) **When** Kafka redelivers
-   `MemberRegistered` **Then** the account is created on the retry; the failure does not drop the event.
-4. **Given** an admin token **When** I `GET /accounts?first=&after=&status=` **Then** I get a cursor page, newest
+1. **Given** a member token **When** I `GET /accounts/me` right after creation **Then** I see my account, even
+   before the projection has caught up (falls back to the aggregate).
+2. **Given** `AccountCreated` **When** the account async-event consumer handles it **Then** the welcome flow runs
+   once (deduplicated by event id); a handler failure is retried, not dropped.
+3. **Given** an admin token **When** I `GET /accounts?first=&after=&status=` **Then** I get a cursor page, newest
    first; a malformed cursor is `400`; a member is `403`.
 
-**Tests:** `apps/account/tests/app/*.spec.ts`, `apps/account/tests/async-event/member-registered.spec.ts`,
+**Tests:** `apps/account/tests/app/*.spec.ts`, `apps/account/tests/async-event/account-created.spec.ts`,
 `packages/async-event-module/src/delivery.spec.ts` (retry on handler failure)
 
 ### 001.4 — Suspension takes effect everywhere
@@ -68,42 +68,46 @@
 
 **Acceptance criteria**
 
-1. **Given** an admin **When** they `PATCH /accounts/:id/status` to `SUSPENDED` **Then** `AccountStatusChanged`
-   is dispatched; setting the same status again re-sends it (heals a failed dispatch; auth's handling is
-   idempotent); a member gets `403`.
-2. **Given** `AccountStatusChanged(SUSPENDED)` **When** auth consumes it **Then** the credential is disabled and every
-   session is revoked; replaying the event changes nothing more; `ACTIVE` re-enables sign-in.
+1. **Given** an admin **When** they `PATCH /accounts/:id/status` to `SUSPENDED` **Then** `MemberAccountStatusChanged`
+   is stored; setting the current status again succeeds without a new event; a member gets `403`.
+2. **Given** `MemberAccountStatusChanged(SUSPENDED)` **When** auth's account projection handles it **Then** the
+   credential is disabled and every session is revoked; replaying the event changes nothing more; `ACTIVE`
+   re-enables sign-in.
 
-**Tests:** `apps/account/tests/app/patch-accounts-status.spec.ts`, `apps/auth/tests/async-event/account-status-changed.spec.ts`
+**Tests:** `apps/account/tests/app/patch-accounts-status.spec.ts`, `apps/auth/tests/account-projection/account-projection.spec.ts`
 
 ## Technical analysis
 
-- **Where:** `apps/auth` (credentials, sessions, tokens, JWKS), `apps/account` (event-sourced Account aggregate,
-  projection, query service), `@exodus/auth-guard` (JWT verification in every service).
+- **Where:** `apps/account` (registration, event-sourced Account aggregate, projection + broker, query service),
+  `apps/auth` (credentials from its account projection, sessions, tokens, JWKS), `@exodus/password-hasher`,
+  `@exodus/auth-guard` (JWT verification in every service).
 - **Data:** auth DB `credentials`, `sessions` (TTL on `expiresAt`); account event store + `accounts` read model.
-- **Events:** domain `MemberAccountCreated | ProfileUpdated | StatusChanged`; async `MemberRegistered`, `AccountCreated`, `AccountStatusChanged`.
-- **Failure modes:** account service down during register → `MemberRegistered` waits in Kafka and the account
-  is created later; publish fails → credential removed, `503`; Kafka delivers at least once → consumers and
-  projections are idempotent (ADR 0009).
+- **Events:** domain `MemberAccountCreated` (with `passwordHash`) `| ProfileUpdated | StatusChanged`, projected by
+  account (read model) and auth (credentials); async `AccountCreated` (side effects only).
+- **Failure modes:** auth projection down or lagging → login `401` until it catches up; `AccountCreated` dispatch
+  fails → logged, request still `201`; concurrent registrations of one email can both pass the read-model check
+  (upgrade: reservation pattern, ADR 0009); Kafka delivers at least once → projections and consumers are idempotent.
 
 ### Registration
 
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant A as auth
+    participant ACC as account app
+    participant ES as Event store + stream
+    participant AU as auth projection
     participant DB as Auth DB
-    participant K as Kafka
-    participant ACC as account async
-    participant ES as Event store
-    C->>A: POST /auth/register
-    A->>DB: create credential (ACTIVE, scrypt hash) + session (refresh hash)
-    A->>K: MemberRegistered (id, email, username)
-    A-->>C: 201 { accessToken, refreshToken }
-    K-)ACC: deliver (deduplicated)
-    ACC->>ES: MemberAccountCreated (aggregate v1, idempotent on id)
+    participant K as Kafka async-event-account
+    C->>ACC: POST /accounts/register (or admin POST /accounts)
+    ACC->>ACC: read-model uniqueness check, scrypt hash
+    ACC->>ES: MemberAccountCreated (aggregate v1, passwordHash)
     ACC-)K: AccountCreated (welcome flow)
+    ACC-->>C: 201 account
+    ES-)AU: MemberAccountCreated (routed by account's broker)
+    AU->>DB: create credential (ACTIVE, idempotent on id)
 ```
+
+From here `POST /auth/login` succeeds; before it, `401`.
 
 ### Suspension
 
@@ -111,20 +115,19 @@ sequenceDiagram
 sequenceDiagram
     participant Admin
     participant ACC as account
-    participant ES as Event store
-    participant K as Kafka
-    participant AU as auth consumer
+    participant ES as Event store + stream
+    participant AU as auth projection
     participant DB as Auth DB
     Admin->>ACC: PATCH /accounts/:id/status SUSPENDED
     ACC->>ES: MemberAccountStatusChanged
-    ACC->>K: AccountStatusChanged (async-event-auth)
     ACC-->>Admin: 200 account
-    K->>AU: AccountStatusChanged
+    ES-)AU: MemberAccountStatusChanged
     AU->>DB: credential DISABLED
     AU->>DB: revoke all sessions (revokedAt = now)
 ```
 
 ## Risks and open questions
 
-- Dual write (event store, then Kafka) can lose an async event on crash; an outbox is a future improvement
-  (see ADR 0002).
+- Dual write (event store, then Kafka) can delay events to projections on crash; an outbox is a future
+  improvement (see ADR 0002).
+- The password hash lives in the immutable event store (ADR 0003).

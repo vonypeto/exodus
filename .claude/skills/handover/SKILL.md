@@ -8,7 +8,7 @@ description: Write a handover note and bring Exodus documentation up to date at 
 ## 1. Gather facts (don't guess)
 
 - `git status`, `git log --oneline main..HEAD`, `git diff --stat main...HEAD`
-- Test/typecheck results you actually ran (`pnpm typecheck`, `pnpm test`), with counts.
+- Test/typecheck results you actually ran (`pnpm typecheck`, `TEST_RETRIES=0 pnpm test`), with counts.
 - Open questions, TODOs, anything skipped or not verified.
 
 ## 2. Write `docs/handover/YYYY-MM-DD-<topic>.md` from `docs/handover/TEMPLATE.md`
@@ -26,6 +26,8 @@ State what was **not** verified as plainly as what was.
 | Endpoints or payloads | `docs/api/<service>.md` |
 | Config keys | `.env.sample` + `docs/guides/getting-started.md` |
 | Commands / workflow | `AGENTS.md` (keep it short) and `README.md` |
+| Story status | The epic in `docs/planning/epics/` and `docs/planning/roadmap.md` |
+| Docker, Helm, deploy scripts | `docs/guides/getting-started.md`, `docs/guides/deploy-aws.md` |
 | Migrations | mention them under "Environment notes" in the handover |
 
 ## 4. Finish

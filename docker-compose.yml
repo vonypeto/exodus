@@ -1,82 +1,130 @@
-# Local development stack.
-#   pnpm infra:up                          infrastructure only (run services with `pnpm nx dev ...`)
-#   docker compose --profile services up   infrastructure + built service images
+# Local development and test stack.
+#   pnpm infra:up      infrastructure only (run services with `pnpm nx dev ...`)
+#   pnpm docker:up            infrastructure + migrations + every service workload
+#   pnpm docker:up:account    one service with all its workloads (also: up:auth); infrastructure and
+#                      migrations come along through `depends_on`
 #
 # Redpanda exposes two listeners: `internal` for containers (redpanda-N:9092)
 # and `external` for processes on the host (localhost:919N).
+# MongoDB runs as a single-node replica set: the event store (Arque) uses transactions.
+# Host ports can be moved with env vars (e.g. AUTH_PORT=13002) when they clash on a shared host.
 
 x-redpanda: &redpanda
   image: docker.redpanda.com/redpandadata/redpanda:v24.3.18
-  environment:
-    REDPANDA_AUTO_CREATE_TOPICS: "true"
+  healthcheck:
+    test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true'"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
 
 x-service-env: &service-env
   NODE_ENV: development
   KAFKA_BROKERS: redpanda-1:9092,redpanda-2:9092,redpanda-3:9092
   REDIS_ENDPOINT: redis:6379
   REDLOCK_REDIS_ENDPOINTS: redis:6379
-  EVENT_STORE_MONGODB_URI: mongodb://mongodb:27017/event_store
+  EVENT_STORE_MONGODB_URI: mongodb://mongodb:27017/event_store?directConnection=true
   AUTH_JWT_ISSUER: exodus-auth
   AUTH_JWT_AUDIENCE: exodus
+
+# Every service waits for migrations and healthy infrastructure.
+x-service: &service
+  profiles: [services]
+  restart: unless-stopped
+  depends_on:
+    migration: { condition: service_completed_successfully }
+    mongodb: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    redpanda-1: { condition: service_healthy }
+
+# Non-HTTP modes (asyncevent, projection) signal readiness with the `./health` file.
+x-health-file: &health-file
+  test: ["CMD", "test", "-f", "/app/health"]
+  interval: 5s
+  timeout: 3s
+  retries: 30
+
+x-auth-image: &auth-image
+  image: exodus/auth:local
+  build: { context: ., target: service, args: { APP: auth } }
+
+x-account-image: &account-image
+  image: exodus/account:local
+  build: { context: ., target: service, args: { APP: account } }
 
 services:
   redpanda-1:
     <<: *redpanda
-    container_name: redpanda-1
     command: >-
-      redpanda start --overprovisioned --smp=1 --memory=512M --node-id=1 --check=false
-      --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
+      redpanda start --node-id=1 --seeds redpanda-1:33145,redpanda-2:33145,redpanda-3:33145
       --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
       --advertise-kafka-addr internal://redpanda-1:9092,external://localhost:9192
       --rpc-addr 0.0.0.0:33145 --advertise-rpc-addr redpanda-1:33145
-      --seeds redpanda-1:33145,redpanda-2:33145,redpanda-3:33145
-    ports: ["9192:19092", "9644:9644"]
+      --overprovisioned --smp=1 --memory=512M --check=false
+      --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
+      --set redpanda.auto_create_topics_enabled=true
+    ports: ["${REDPANDA_1_PORT:-9192}:19092"]
     volumes: [redpanda-1-data:/var/lib/redpanda/data]
 
   redpanda-2:
     <<: *redpanda
-    container_name: redpanda-2
     command: >-
-      redpanda start --overprovisioned --smp=1 --memory=512M --node-id=2 --check=false
-      --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
+      redpanda start --node-id=2 --seeds redpanda-1:33145,redpanda-2:33145,redpanda-3:33145
       --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
       --advertise-kafka-addr internal://redpanda-2:9092,external://localhost:9193
       --rpc-addr 0.0.0.0:33145 --advertise-rpc-addr redpanda-2:33145
-      --seeds redpanda-1:33145,redpanda-2:33145,redpanda-3:33145
-    ports: ["9193:19092"]
+      --overprovisioned --smp=1 --memory=512M --check=false
+      --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
+      --set redpanda.auto_create_topics_enabled=true
+    ports: ["${REDPANDA_2_PORT:-9193}:19092"]
     volumes: [redpanda-2-data:/var/lib/redpanda/data]
 
   redpanda-3:
     <<: *redpanda
-    container_name: redpanda-3
     command: >-
-      redpanda start --overprovisioned --smp=1 --memory=512M --node-id=3 --check=false
-      --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
+      redpanda start --node-id=3 --seeds redpanda-1:33145,redpanda-2:33145,redpanda-3:33145
       --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
       --advertise-kafka-addr internal://redpanda-3:9092,external://localhost:9194
       --rpc-addr 0.0.0.0:33145 --advertise-rpc-addr redpanda-3:33145
-      --seeds redpanda-1:33145,redpanda-2:33145,redpanda-3:33145
-    ports: ["9194:19092"]
+      --overprovisioned --smp=1 --memory=512M --check=false
+      --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
+      --set redpanda.auto_create_topics_enabled=true
+    ports: ["${REDPANDA_3_PORT:-9194}:19092"]
     volumes: [redpanda-3-data:/var/lib/redpanda/data]
 
   redis:
     image: redis:7-alpine
-    container_name: local-redis
-    ports: ["6380:6379"]
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["${REDIS_PORT:-6380}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   mongodb:
     image: mongo:7
-    container_name: local-mongodb
-    ports: ["27018:27017"]
+    # --quiet: no log line per connection (health checks, pool churn); warnings and errors stay.
+    command: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
+    ports: ["${MONGODB_PORT:-27018}:27017"]
     volumes: [mongodb_data:/data/db]
+    healthcheck:
+      # Initiates the single-node replica set on first start, then reports its health.
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --eval "try { rs.status().ok } catch (e) {
+          rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }).ok }" | grep -q 1
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+      start_interval: 3s
 
   # Development-only credentials (see .env.postgres); never reuse outside localhost.
   postgres:
     image: postgres:16-alpine
-    container_name: local-postgres
-    env_file: [.env.postgres]
-    ports: ["5433:5432"]
+    env_file: [{ path: .env.postgres, required: false }]
+    ports: ["${POSTGRES_PORT:-5433}:5432"]
     volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app_user -d app_db"]
@@ -86,62 +134,81 @@ services:
 
   adminer:
     image: adminer:4
-    container_name: local-adminer
     profiles: [tools]
     depends_on: { postgres: { condition: service_healthy } }
-    ports: ["8080:8080"]
+    ports: ["${ADMINER_PORT:-8080}:8080"]
     environment: { ADMINER_DEFAULT_SERVER: postgres }
 
-  # ---- Services (build images first: `pnpm nx run-many -t docker:build`) -------
+  # ---- Migrations: run once; services start after they succeed ----------------
+  migration:
+    image: exodus/migration:local
+    build: { context: ., target: migration }
+    profiles: [services, auth, account]
+    depends_on: { mongodb: { condition: service_healthy } }
+    command: ["up", "--driver", "mongo"]
+    environment:
+      MIGRATION_MONGODB_URI: mongodb://mongodb:27017/migrations?directConnection=true
+      AUTH_MONGODB_URI: mongodb://mongodb:27017/auth?directConnection=true
+      ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account?directConnection=true
+
+  # ---- Services: one image per service, one workload per mode -----------------
   auth:
-    image: exodus/auth:latest
-    profiles: [services]
-    depends_on: [mongodb, redis, redpanda-1]
+    <<: [*service, *auth-image]
+    profiles: [services, auth]
     command: ["--mode", "app"]
-    ports: ["3002:3002"]
+    ports: ["${AUTH_PORT:-3002}:3002"]
     environment:
       <<: *service-env
       PORT: "3002"
-      AUTH_MONGODB_URI: mongodb://mongodb:27017/auth
+      AUTH_MONGODB_URI: mongodb://mongodb:27017/auth?directConnection=true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3002/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
-  auth-async:
-    image: exodus/auth:latest
-    profiles: [services]
-    depends_on: [auth]
-    command: ["--mode", "asyncevent"]
-    environment:
-      <<: *service-env
-      AUTH_MONGODB_URI: mongodb://mongodb:27017/auth
-
-  account:
-    image: exodus/account:latest
-    profiles: [services]
-    depends_on: [mongodb, redis, redpanda-1, auth]
-    command: ["--mode", "app"]
-    ports: ["3001:3001"]
-    environment:
-      <<: *service-env
-      PORT: "3001"
-      ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account
-      AUTH_JWKS_URL: http://auth:3002/.well-known/jwks.json
-
-  account-projection:
-    image: exodus/account:latest
-    profiles: [services]
-    depends_on: [account]
+  auth-projection:
+    <<: [*service, *auth-image]
+    profiles: [services, auth]
     command: ["--mode", "projection", "--projections", "account"]
     environment:
       <<: *service-env
-      ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account
+      AUTH_MONGODB_URI: mongodb://mongodb:27017/auth?directConnection=true
+    healthcheck: *health-file
+
+  account:
+    <<: [*service, *account-image]
+    profiles: [services, account]
+    command: ["--mode", "app"]
+    ports: ["${ACCOUNT_PORT:-3001}:3001"]
+    environment:
+      <<: *service-env
+      PORT: "3001"
+      ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account?directConnection=true
+      AUTH_JWKS_URL: http://auth:3002/.well-known/jwks.json
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  account-projection:
+    <<: [*service, *account-image]
+    profiles: [services, account]
+    command: ["--mode", "projection", "--projections", "account"]
+    environment:
+      <<: *service-env
+      ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account?directConnection=true
+    healthcheck: *health-file
 
   account-async:
-    image: exodus/account:latest
-    profiles: [services]
-    depends_on: [account]
+    <<: [*service, *account-image]
+    profiles: [services, account]
     command: ["--mode", "asyncevent"]
     environment:
       <<: *service-env
-      ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account
+      ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account?directConnection=true
+    healthcheck: *health-file
 
 volumes:
   postgres_data:

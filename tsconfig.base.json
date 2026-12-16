@@ -36,6 +36,7 @@
       "@exodus/idempotency": ["./packages/idempotency/src/index.ts"],
       "@exodus/joser": ["./packages/joser/src/index.ts"],
       "@exodus/logger": ["./packages/logger/src/index.ts"],
+      "@exodus/password-hasher": ["./packages/password-hasher/src/index.ts"],
       "@exodus/mongodb-repository": [
         "./packages/mongodb-repository/src/index.ts"
       ],

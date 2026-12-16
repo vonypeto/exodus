@@ -8,6 +8,7 @@ import {
 import { Tokens } from './libs/tokens';
 import type { AsyncEventDispatcherModuleOptions } from './libs/config';
 import { Kafka, logLevel, Producer } from 'kafkajs';
+import type { SASLOptions } from 'kafkajs';
 import { Queue, Worker } from 'bullmq';
 import { AsyncEventDispatcherService } from './async-event-dispatcher.service';
 import { randomBytes } from 'crypto';
@@ -84,6 +85,9 @@ export class AsyncEventDispatcherModule implements OnModuleDestroy {
               options.redis.port ?? 6379,
               options.redis.host,
               {
+                username: options.redis.username,
+                password: options.redis.password,
+                tls: options.redis.tls ? {} : undefined,
                 lazyConnect: true,
                 maxRetriesPerRequest: null,
               }
@@ -173,6 +177,8 @@ export class AsyncEventDispatcherModule implements OnModuleDestroy {
             const kafka = new Kafka({
               clientId: `async-event-dispatcher-${options.id}`,
               brokers: options.kafka.brokers,
+              ssl: options.kafka.ssl,
+              sasl: options.kafka.sasl as SASLOptions | undefined,
               logLevel: logLevel.ERROR,
             });
 

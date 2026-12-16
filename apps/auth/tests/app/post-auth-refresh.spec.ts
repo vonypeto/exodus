@@ -1,12 +1,13 @@
 import '../setup';
-import { registerUser } from '../helpers/register-user';
+import { generateSignedInUser } from '../helpers/generate-signed-in-user';
 import { setupFixture } from './fixture';
 
 describe('POST /auth/refresh', () => {
   test.concurrent('rotates the refresh token', async () => {
-    const { request, teardown } = await setupFixture();
+    const fixture = await setupFixture();
+    const { request, teardown } = fixture;
     try {
-      const { tokens } = await registerUser(request);
+      const { tokens } = await generateSignedInUser(fixture);
 
       const refreshed = await request
         .post('/auth/refresh')
@@ -20,9 +21,10 @@ describe('POST /auth/refresh', () => {
   });
 
   test.concurrent('reusing a rotated token revokes the whole family (theft detection)', async () => {
-    const { request, teardown } = await setupFixture();
+    const fixture = await setupFixture();
+    const { request, teardown } = fixture;
     try {
-      const { tokens } = await registerUser(request);
+      const { tokens } = await generateSignedInUser(fixture);
       const refreshed = await request
         .post('/auth/refresh')
         .send({ refreshToken: tokens.refreshToken })

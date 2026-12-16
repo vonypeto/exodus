@@ -7,7 +7,7 @@
 | `AGENTS.md` | Claude Code, Codex, Cursor, Copilot, Gemini… | Canonical rules, commands, definition of done (keep short) |
 | `CLAUDE.md` | Claude Code | Imports `AGENTS.md` + lists skills and sub-agents |
 | `.claude/settings.json` | Claude Code | Pre-allowed safe commands; denies reading secrets and `git push` |
-| `.claude/skills/<name>/SKILL.md` | Claude Code (auto), any agent (by path) | Step-by-step procedures |
+| `.claude/skills/<name>/SKILL.md` | Claude Code (auto), any agent (by path) | Step-by-step procedures (project and external skills) |
 | `.claude/agents/*.md` | Claude Code | Sub-agents: `code-reviewer`, `docs-writer` |
 | `skills-lock.json` | `npx skills` | Pins external skills installed from skills.sh |
 
@@ -15,11 +15,13 @@
 
 | Skill | Use when |
 |---|---|
+| `project-planning` | Starting any change: story + acceptance criteria in `docs/planning/` |
 | `exodus-architecture` | Orienting before a multi-file change |
 | `nestjs-feature` | Adding an entity/endpoint with Mongo + Postgres repositories |
-| `event-sourcing` | Changing aggregates, events, projections, integration events |
+| `event-sourcing` | Changing aggregates, events, projections, async events |
 | `database-migration` | Any schema/index/backfill change |
 | `clean-code-review` | Reviewing or refactoring for SOLID/DRY/clean code |
+| `validate-change` | Before saying "done": review rounds + real-run proof (`docs/guides/validation.md`) |
 | `handover` | Ending a session or passing work on |
 
 ## External skills with skills.sh
@@ -60,7 +62,8 @@ Installed here (pinned in `skills-lock.json`), reviewed on 2026-12-16:
 
 ## Session workflow
 
-1. Start: agent reads `AGENTS.md` (+ `exodus-architecture` for bigger changes); work on a feature branch.
-2. Build: follow the relevant skill; run `pnpm typecheck && pnpm test`.
-3. Review: run the `code-reviewer` sub-agent on the diff.
+1. Plan: agent reads `AGENTS.md`, finds the story and acceptance criteria in `docs/planning/`
+   (`project-planning`; `exodus-architecture` for bigger changes); work on a feature branch.
+2. Build: follow the relevant skill; run `pnpm typecheck` and the touched tests.
+3. Validate: `validate-change` (`code-reviewer` sub-agent, 2+ rounds, QA with `TEST_RETRIES=0` and real-run proof).
 4. Finish: `handover` skill → note in `docs/handover/`, docs updated. Commit/push only when asked.

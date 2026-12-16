@@ -1,0 +1,25 @@
+# Example overrides for Amazon EKS (apply with `-f deploy/aws/values-aws.yaml` after a
+# service's own values). Needs the AWS Load Balancer Controller and an ACM certificate.
+# The selected environment block in the chart wins over these for the same keys: set
+# per-environment values (e.g. a staging host) inside `staging:` instead.
+image:
+  repository: 123456789012.dkr.ecr.ap-southeast-1.amazonaws.com/exodus-account   # per service
+  pullPolicy: IfNotPresent
+
+env:
+  LOG_FORMAT: json   # stdout -> Fluent Bit / CloudWatch Container Insights
+
+ingress:
+  enabled: true
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-southeast-1:123456789012:certificate/REPLACE_ME
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    # One ALB for every service:
+    alb.ingress.kubernetes.io/group.name: exodus
+  hosts:
+    - host: account.example.com

@@ -81,3 +81,6 @@ Unverified:  <what was not run and why>
 - The builder never reviews its own work: use the `code-reviewer` sub-agent, briefed with the diff range
   and the requirements, not with conclusions.
 - Re-check what a helper agent claims before repeating it as done.
+
+Run the suite with retries off when validating (`TEST_RETRIES=0 pnpm test`): a test that only passes on retry is a
+failure to investigate, not a pass. On real infrastructure, `pnpm test:e2e` (see `tools/e2e/smoke.sh`) is the proof.

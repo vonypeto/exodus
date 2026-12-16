@@ -4,12 +4,26 @@
 
 | Concern | Owner | Storage |
 |---|---|---|
-| Identity profile, lifecycle (active/suspended/deleted) | account | event store + `accounts` read model |
-| Credentials (password hash), roles for tokens | auth | `credentials` |
+| Registration, identity profile, lifecycle (active/suspended/deleted) | account | event store + `accounts` read model |
+| Credentials (password hash), roles for tokens | auth | `credentials` (projection of account events) |
 | Sessions / refresh tokens | auth | `sessions` |
 | Token signing keys | auth | `AUTH_JWT_PRIVATE_KEY` (secret manager) |
 
-Passwords never leave the auth service and never enter an event stream.
+## Credentials from account events
+
+Members register on the account service (`POST /accounts/register`, or `POST /accounts` by an admin). It hashes
+the password with scrypt (`@exodus/password-hasher`) and emits `MemberAccountCreated` with `passwordHash`; a
+plaintext password never enters an event. Auth runs `--mode projection --projections account`
+(`apps/auth/src/apps/account-projection/`, projection id `auth.projection.account`); the account service's
+projection broker routes the events to it:
+
+| Event | Auth projection |
+|---|---|
+| `MemberAccountCreated` | `AuthService.createCredential` (`ACTIVE`; idempotent on id; an identity already used by another id is logged and skipped) |
+| `MemberAccountStatusChanged` | blocked status → credential `DISABLED`, every session revoked; `ACTIVE` → enabled |
+
+A new member can sign in once the projection has run; until then `POST /auth/login` returns `401`. Trade-off of
+the hash in the event store: [ADR 0003](../adr/0003-auth-owns-credentials.md).
 
 ## Tokens
 
@@ -30,7 +44,7 @@ Passwords never leave the auth service and never enter an event stream.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Active: login / register (new family)
+    [*] --> Active: login (new family)
     Active --> Rotated: refresh (compare-and-set revokedAt = null)
     Rotated --> [*]: replacedBy = next session
     Active --> Revoked: logout / account disabled
@@ -43,7 +57,8 @@ the same token cannot both succeed — the loser is treated as reuse.
 
 ## Password handling
 
-- scrypt (`N=2^17, r=8, p=1`, 64-byte key, 16-byte salt), encoded `scrypt$N$r$p$salt$hash`; hashes with weaker
+- scrypt via `@exodus/password-hasher` (shared by account, which hashes, and auth, which verifies):
+  `N=2^17, r=8, p=1`, 64-byte key, 16-byte salt, encoded `scrypt$N$r$p$salt$hash`; hashes with weaker
   parameters are upgraded on the next successful login.
 - 12–128 characters, no composition rules (NIST SP 800-63B).
 - Unknown users still cost one scrypt derivation (`verifyDummy`) to prevent user enumeration by timing.
@@ -62,8 +77,8 @@ Successful login resets the counter. Shared across instances through Redis.
 | Stolen access token | Short TTL; sessions revoked on suspend; HTTPS only |
 | Forged tokens | ES256 with private key only in auth; `iss`/`aud`/`typ` checks |
 | Privilege escalation | Roles in token come from auth credentials; `@Roles()` on admin routes |
-| Forged integration events | Kafka is internal only (no public listener) and only our services produce; consumers are idempotent. Payloads are not re-validated (follow-up: schema checks if third parties ever publish) |
-| Secrets in logs/events | No passwords/tokens in events or logs; only hashes persisted |
+| Forged events | Kafka is internal only (no public listener) and only our services produce; consumers and projections are idempotent. Payloads are not re-validated (follow-up: schema checks if third parties ever publish) |
+| Secrets in logs/events | No plaintext passwords/tokens in events or logs; `MemberAccountCreated` carries the scrypt hash (ADR 0003) |
 
 ## Not included (follow-ups)
 

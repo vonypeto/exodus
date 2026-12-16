@@ -55,3 +55,26 @@ describe('ObjectId Integration Test', () => {
     expect(id.buffer.length).toBe(16);
   });
 });
+
+describe('typed ObjectId', () => {
+  test('carries its type in the first byte, also after a string round trip', () => {
+    const id = ObjectId.generate(7);
+
+    expect(id.type).toBe(7);
+    expect(ObjectId.from(id.toString()).type).toBe(7);
+    expect(id.buffer).toHaveLength(16);
+  });
+
+  test('ids of one type sort by creation time', async () => {
+    const first = ObjectId.generate(1);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    const second = ObjectId.generate(1);
+
+    expect(first.compare(second)).toBeLessThan(0);
+  });
+
+  test('defaults to type 0', () => {
+    expect(ObjectId.generate().type).toBe(0);
+  });
+});
+

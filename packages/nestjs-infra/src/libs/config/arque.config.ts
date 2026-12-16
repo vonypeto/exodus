@@ -3,7 +3,7 @@ import { Binary, Decimal128 } from 'mongodb';
 import { ObjectId } from '@exodus/object-id';
 import type { ArqueModuleOptions } from '@exodus/nestjs-arque-module';
 import { ConfigService } from '@exodus/config';
-import { kafkaBrokers } from './kafka.config';
+import { kafkaBrokers, kafkaSecurity } from './kafka.config';
 
 const STREAM_PREFIX = 'exodus';
 const ONE_KIB = 1024;
@@ -49,6 +49,7 @@ function kafkaStreamOptions(config: ConfigService) {
   return {
     kafka: {
       brokers: kafkaBrokers(config),
+      ...kafkaSecurity(config),
       serializers: ArqueStreamSerializers,
       prefix: STREAM_PREFIX,
       minBytes: production ? ONE_KIB : 1,

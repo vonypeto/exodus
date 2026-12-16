@@ -15,8 +15,9 @@ import {
 import { AccountModule } from '../../features/account/account.module';
 import { AccountConfigKeys, SERVICE_NAME } from '../../libs/config';
 import { AccountController } from './controllers/account.controller';
+import { DataloaderService } from './dataloader.service';
 
-/** `--mode app`: HTTP API. Controllers dispatch integration events after use cases. */
+/** `--mode app`: HTTP API. Controllers dispatch async events for side effects after use cases. */
 @Module({
   imports: [
     ConfigModule.forRoot(),
@@ -34,6 +35,6 @@ import { AccountController } from './controllers/account.controller';
     AccountModule,
   ],
   controllers: [HealthController, AccountController],
-  providers: [AllExceptionsFilterProvider],
+  providers: [AllExceptionsFilterProvider, DataloaderService],
 })
 export class AppModule {}

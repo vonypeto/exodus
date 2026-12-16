@@ -12,6 +12,7 @@ import { joser } from '@exodus/joser';
 import { ObjectId } from '@exodus/object-id';
 import Redis, { Cluster } from 'ioredis';
 import { Consumer, Kafka, KafkaMessage, logLevel } from 'kafkajs';
+import type { SASLOptions } from 'kafkajs';
 import { Tokens } from './libs/tokens';
 import type { AsyncEventModuleOptions } from './libs/config';
 import type { AsyncEvent, AsyncEventOptions } from './libs/types';
@@ -251,6 +252,8 @@ export class AsyncEventModule
             const kafka = new Kafka({
               clientId: options.context,
               brokers: options.kafka.brokers,
+              ssl: options.kafka.ssl,
+              sasl: options.kafka.sasl as SASLOptions | undefined,
               logLevel: logLevel.ERROR,
             });
 
@@ -298,6 +301,9 @@ export class AsyncEventModule
               options.redis.port ?? 6379,
               options.redis.host,
               {
+                username: options.redis.username,
+                password: options.redis.password,
+                tls: options.redis.tls ? {} : undefined,
                 lazyConnect: true,
                 maxRetriesPerRequest: null,
               }

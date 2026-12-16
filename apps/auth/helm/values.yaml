@@ -1,0 +1,80 @@
+# Defaults for every environment; the `development`, `staging` and `production` blocks at the end
+# hold only what differs, and `--set environment=<env>` picks one (Opexa-style). The selected block
+# wins over `-f`/`--set` values for the same key, so put per-environment overrides inside the block.
+image:
+  repository: exodus/auth
+  tag: ""                # defaults to the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Non-secret settings (ConfigMap). Keys are the ones in `.env.sample`.
+env:
+  NODE_ENV: production
+  LOG_FORMAT: json
+  AUTH_JWT_ISSUER: exodus-auth
+  AUTH_JWT_AUDIENCE: exodus
+
+# Secret settings, created outside the chart (Infisical, External Secrets, sealed secrets…):
+# AUTH_MONGODB_URI, AUTH_JWT_PRIVATE_KEY, EVENT_STORE_MONGODB_URI, KAFKA_BROKERS, REDIS_ENDPOINT,
+# REDLOCK_REDIS_ENDPOINTS.
+existingSecret: auth-secrets
+
+# Public HTTP entry for the `app` workload (off by default). EKS example: deploy/aws/values-aws.yaml.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []        # - host: auth.example.com
+  tls: []
+
+# Optional: fill `existingSecret` from the secret manager entry `exodus/<environment>/<chart>`
+# (External Secrets Operator; Opexa uses an InfisicalSecret the same way).
+externalSecret:
+  enabled: false
+  storeName: aws-secrets-manager
+
+networkPolicy:
+  enabled: true
+
+workloads:
+  app:
+    enabled: true
+    args: ["--mode", "app"]
+    http: { port: 3002 }
+    replicas: 2
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 10, targetCPUUtilization: 75 }
+    podDisruptionBudget: { enabled: true, maxUnavailable: 1 }
+    resources:
+      requests: { cpu: 100m, memory: 192Mi }
+      limits: { memory: 384Mi }
+    extraEnv:
+      PORT: "3002"
+  projection:
+    enabled: true
+    # Builds sign-in credentials from the account service's events.
+    args: ["--mode", "projection", "--projections", "account"]
+    replicas: 1
+    terminationGracePeriodSeconds: 60
+    resources:
+      requests: { cpu: 50m, memory: 160Mi }
+      limits: { memory: 320Mi }
+
+# MongoDB, Kafka/Redpanda and Redis are standalone in every real environment (managed or
+# separately operated); the chart only receives their URIs through `existingSecret`.
+environment: development
+
+development:
+  env:
+    NODE_ENV: development
+  workloads:
+    app:
+      replicas: 1
+      autoscaling: { enabled: false }
+      podDisruptionBudget: { enabled: false }
+
+staging:
+  workloads:
+    app:
+      autoscaling: { minReplicas: 2, maxReplicas: 4 }
+
+production:

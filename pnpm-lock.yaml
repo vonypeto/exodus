@@ -56,6 +56,9 @@ importers:
       commander:
         specifier: ^15.1.0
         version: 15.1.0
+      dataloader:
+        specifier: ^2.2.3
+        version: 2.2.3
       debug:
         specifier: 4.4.3
         version: 4.4.3(supports-color@5.5.0)
@@ -183,6 +186,9 @@ importers:
       prettier:
         specifier: ^3.10.3
         version: 3.10.3
+      rollup:
+        specifier: 4.53.3
+        version: 4.53.3
       rollup-plugin-swc3:
         specifier: ^0.12.3
         version: 0.12.3(@swc/core@1.16.31(@swc/helpers@0.5.24))(rollup@4.53.3)
@@ -215,6 +221,8 @@ importers:
   packages/nestjs-infra: {}
 
   packages/object-id: {}
+
+  packages/password-hasher: {}
 
   packages/postgresql-repository: {}
 
@@ -2573,6 +2581,9 @@ packages:
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
+
+  dataloader@2.2.3:
+    resolution: {integrity: sha512-y2krtASINtPFS1rSDjacrFgn1dcUuoREVabwlOGOe4SdxenREqwjwjElAdwvbGM7kgZz9a3KVicWR7vcz8rnzA==}
 
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
@@ -6838,6 +6849,8 @@ snapshots:
       path-key: 3.1.1
       shebang-command: 2.0.0
       which: 2.0.2
+
+  dataloader@2.2.3: {}
 
   debug@4.4.3(supports-color@5.5.0):
     dependencies:

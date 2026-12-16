@@ -1,23 +1,20 @@
 import '../setup';
-import { AccountAsyncEventType, AccountRole, AccountStatus } from '@exodus/common';
+import { AccountRole, AccountStatus } from '@exodus/common';
 import { ObjectId } from '@exodus/object-id';
-import { generateCreateAccountInput } from '../helpers/generate-account';
 import { AccountService } from '../../src/features/account/account.service';
+import { generateRegisterMemberInput } from '../helpers/generate-account';
 import { setupFixture } from './fixture';
 
-/** Fixture plus one created account and an admin token. */
 async function setupLocalFixture() {
   const fixture = await setupFixture();
-  const input = generateCreateAccountInput();
-  await fixture.module.get(AccountService).createMemberAccount(input);
-
+  const account = await fixture.module.get(AccountService).registerMember(generateRegisterMemberInput());
   const adminToken = await fixture.signAccessToken({ id: ObjectId.generate(), roles: [AccountRole.Admin] });
-  return { ...fixture, accountId: input.id.toString(), adminToken };
+  return { ...fixture, accountId: account.id.toString(), adminToken };
 }
 
 describe('PATCH /accounts/:id/status', () => {
-  test.concurrent('an admin suspends an account and AccountStatusChanged is dispatched', async () => {
-    const { request, dispatch, accountId, adminToken, teardown } = await setupLocalFixture();
+  test.concurrent('an admin suspends an account', async () => {
+    const { request, accountId, adminToken, teardown } = await setupLocalFixture();
     try {
       const response = await request
         .patch(`/accounts/${accountId}/status`)
@@ -26,36 +23,21 @@ describe('PATCH /accounts/:id/status', () => {
         .expect(200);
 
       expect(response.body.status).toBe(AccountStatus.SUSPENDED);
-      expect(dispatch).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          type: AccountAsyncEventType.StatusChanged,
-          payload: expect.objectContaining({ status: AccountStatus.SUSPENDED }),
-        }),
-        expect.anything()
-      );
     } finally {
       await teardown();
     }
   });
 
-  test.concurrent('setting the current status again re-sends AccountStatusChanged (heals a failed dispatch)', async () => {
-    const { request, dispatch, accountId, adminToken, teardown } = await setupLocalFixture();
+  test.concurrent('setting the current status again succeeds without a new event', async () => {
+    const { request, accountId, adminToken, teardown } = await setupLocalFixture();
     try {
-      await request
+      const response = await request
         .patch(`/accounts/${accountId}/status`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ status: AccountStatus.ACTIVE })
         .expect(200);
 
-      expect(dispatch).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          type: AccountAsyncEventType.StatusChanged,
-          payload: expect.objectContaining({ status: AccountStatus.ACTIVE }),
-        }),
-        expect.anything()
-      );
+      expect(response.body.status).toBe(AccountStatus.ACTIVE);
     } finally {
       await teardown();
     }

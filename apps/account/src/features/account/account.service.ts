@@ -1,66 +1,82 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AggregateFactory } from '@exodus/arque/core';
 import { ObjectId } from '@exodus/object-id';
+import { DuplicateKeyError } from '@exodus/repository';
+import type { Connection, Filter } from '@exodus/repository';
+import { ObjectType } from '@exodus/shared';
+import type { PasswordHasher } from '@exodus/password-hasher';
 import {
-  AccountAlreadyExistsError,
   AccountProfile,
   AccountRole,
   AccountStatus,
+  IdentityTakenError,
 } from '@exodus/common';
-import {
-  AccountAggregate,
-  AccountCommand,
-  AccountState,
-} from './aggregates/account.aggregate';
+import { AccountAggregate, AccountCommand } from './aggregates/account.aggregate';
 import { AccountTokens } from './libs/tokens';
-import type { Account, CreateMemberAccountInput } from './repositories/account.repository';
-
-function toAccount(id: ObjectId, state: AccountState): Account {
-  return { id, ...state };
-}
+import type {
+  Account,
+  AccountRepository,
+  ListAccountsInput,
+  RegisterMemberInput,
+} from './repositories/account.repository';
+import type {
+  Reservation,
+  ReservationRepository,
+} from '../reservation/repositories/reservation.repository';
 
 /**
- * Account commands (CQRS write side; reads live in `AccountQueryService`).
- * Writes go through the event-sourced aggregate, the source of truth. No
- * messaging here: results say whether state changed so the entry layer
- * (controllers) dispatches integration events only for real changes.
+ * Account commands and reads. Reads use the projected read model (eventually
+ * consistent, may come from a MongoDB secondary); commands return the new state,
+ * so callers that need read-your-writes use that result.
+ * Writes go through the event-sourced aggregate, the source of truth. Other
+ * services learn about changes from its events (auth's account projection), not
+ * from calls or async events.
  */
 @Injectable()
 export class AccountService {
+  private readonly logger = new Logger(AccountService.name);
+
   constructor(
     @Inject(AccountTokens.Aggregate)
-    private readonly aggregates: AggregateFactory<AccountAggregate>
+    private readonly aggregates: AggregateFactory<AccountAggregate>,
+    @Inject(AccountTokens.Repository)
+    private readonly accounts: AccountRepository,
+    @Inject(AccountTokens.ReservationRepository)
+    private readonly reservations: ReservationRepository,
+    @Inject(AccountTokens.PasswordHasher)
+    private readonly hasher: PasswordHasher
   ) {}
 
-  /** Idempotent on `id`: retrying with the same id and identity returns `created: false`. */
-  async createMemberAccount(
-    input: CreateMemberAccountInput
-  ): Promise<{ account: Account; created: boolean }> {
-    const aggregate = await this.aggregates.load(input.id.buffer);
+  /** The only way a member is created (self-registration and admins alike). */
+  async registerMember(input: RegisterMemberInput): Promise<Account> {
+    const email = input.email.trim().toLowerCase();
+    const username = input.username.trim().toLowerCase();
+    const id = ObjectId.generate(ObjectType.Account);
 
-    if (aggregate.version > 0) {
-      const existing = toAccount(input.id, aggregate.state);
-      if (existing.email === input.email && existing.username === input.username) {
-        return { account: existing, created: false };
-      }
-      throw new AccountAlreadyExistsError();
+    const reservations = await this.reserve(id, [`email:${email}`, `username:${username}`]);
+    try {
+      const aggregate = await this.aggregates.load(id.buffer);
+      await aggregate.process(
+        {
+          type: AccountCommand.CreateMemberAccount,
+          args: [
+            {
+              email,
+              username,
+              roles: input.roles ?? [AccountRole.Member],
+              passwordHash: await this.hasher.hash(input.password),
+            },
+          ],
+        },
+        id.buffer
+      );
+      return { id, ...aggregate.state };
+    } catch (error) {
+      // The event may be saved even though publishing it failed: keep the claims of an account that exists.
+      const saved = await this.aggregates.load(id.buffer).then((aggregate) => aggregate.version > 0);
+      if (!saved) await this.release(reservations);
+      throw error;
     }
-
-    await aggregate.process(
-      {
-        type: AccountCommand.CreateMemberAccount,
-        args: [
-          {
-            email: input.email,
-            username: input.username,
-            roles: input.roles ?? [AccountRole.Member],
-          },
-        ],
-      },
-      input.id.buffer
-    );
-
-    return { account: toAccount(input.id, aggregate.state), created: true };
   }
 
   async updateProfile(id: ObjectId, profile: AccountProfile): Promise<Account> {
@@ -69,23 +85,79 @@ export class AccountService {
       { type: AccountCommand.UpdateProfile, args: [profile] },
       id.buffer
     );
-    return toAccount(id, aggregate.state);
+    return { id, ...aggregate.state };
   }
 
-  async changeStatus(
-    id: ObjectId,
-    status: AccountStatus,
-    reason?: string
-  ): Promise<{ account: Account; changed: boolean }> {
+  /**
+   * One read-model query for all ids (used by `DataloaderService`). An id not
+   * projected yet is loaded from its aggregate (a missing row only, not a stale one).
+   */
+  async findByIds(ids: readonly ObjectId[]): Promise<Account[]> {
+    const projected = await this.accounts.findMany({ id: { in: [...ids] } });
+    const found = new Set(projected.map((account) => account.id.toString()));
+    const missing = ids.filter((id) => !found.has(id.toString()));
+
+    const fromAggregates = await Promise.all(
+      missing.map(async (id) => {
+        const aggregate = await this.aggregates.load(id.buffer);
+        return aggregate.version > 0 ? { id, ...aggregate.state } : null;
+      })
+    );
+    return [...projected, ...fromAggregates.filter((account) => account !== null)];
+  }
+
+  /** Keyset pagination: no `count()` per request and no rows skipped or repeated under inserts. */
+  async list(input: ListAccountsInput = {}): Promise<Connection<Account>> {
+    const filter: Filter<Account> = {
+      status: input.status,
+      email: input.email ? { contains: input.email } : undefined,
+    };
+    return this.accounts.connection(filter, { first: input.first, after: input.after, order: 'desc' });
+  }
+
+  /**
+   * Claims unique values before the command (Opexa's reservation pattern): the
+   * read model is updated later by the projection, so it cannot enforce uniqueness.
+   */
+  private async reserve(account: ObjectId, keys: string[]): Promise<Reservation[]> {
+    const createdAt = new Date();
+    const reservations = keys.map((key) => ({
+      id: ObjectId.generate(ObjectType.Reservation),
+      key,
+      account,
+      createdAt,
+    }));
+    try {
+      await this.reservations.createMany(reservations);
+      return reservations;
+    } catch (error) {
+      // A partial insert must not keep the other value claimed.
+      await this.release(reservations);
+      if (error instanceof DuplicateKeyError) throw new IdentityTakenError();
+      throw error;
+    }
+  }
+
+  /** Never hides the caller's error; a leftover claim is logged for cleanup. */
+  private async release(reservations: Reservation[]) {
+    const results = await Promise.allSettled(reservations.map(({ id }) => this.reservations.deleteById(id)));
+    const left = reservations.filter((_, index) => results[index].status === 'rejected');
+    if (left.length > 0) {
+      this.logger.error(`reservations not released: keys=${left.map(({ key }) => key).join(',')}`);
+    }
+  }
+
+  /** Setting the current status again changes nothing (no event). */
+  async changeStatus(id: ObjectId, status: AccountStatus, reason?: string): Promise<Account> {
     const aggregate = await this.aggregates.load(id.buffer);
     if (aggregate.version > 0 && aggregate.state.status === status) {
-      return { account: toAccount(id, aggregate.state), changed: false };
+      return { id, ...aggregate.state };
     }
 
     await aggregate.process(
       { type: AccountCommand.ChangeStatus, args: [{ status, reason }] },
       id.buffer
     );
-    return { account: toAccount(id, aggregate.state), changed: true };
+    return { id, ...aggregate.state };
   }
 }

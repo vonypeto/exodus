@@ -1,0 +1,87 @@
+# Reusable deploy (called by main.yaml, release.yaml, staging.yaml, prod.yaml). Cloud steps are commented out
+# until a provider is chosen: uncomment the AWS block, or replace it with your cloud's login,
+# registry and cluster-credentials steps. Everything after them is cloud-neutral (Docker + Helm).
+# Shape follows Opexa: version -> images -> kube context -> `nx deploy:helm --configuration=<env>`.
+# MongoDB, Kafka and Redis are standalone services; the charts only connect to them.
+name: deploy (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      version:
+        description: Image tag and APP_VERSION (0.1.1, or 0.1.0-dev.57 for development)
+        type: string
+        required: true
+      ref:
+        description: Git ref to build (the release tag, or the main commit)
+        type: string
+        required: true
+      services:
+        type: string
+        default: auth account
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      SERVICES: ${{ inputs.services }}
+      IMAGE_REGISTRY: ${{ vars.IMAGE_REGISTRY }}
+      APP_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: deployment not configured yet
+        run: |
+          echo "Deploy to $ENVIRONMENT ($SERVICES) at $APP_VERSION is prepared but not enabled."
+          echo "Uncomment the cloud steps in .github/workflows/deploy.yaml (docs/guides/environments.md)."
+
+      # ---- Cloud login, registry and cluster credentials (AWS example) ----------------------
+      # Repository/environment settings: vars AWS_REGION, IMAGE_REGISTRY, EKS_CLUSTER;
+      # secret AWS_DEPLOY_ROLE_ARN (OIDC role allowed to push to ECR and deploy to the cluster).
+      # - uses: aws-actions/configure-aws-credentials@v5
+      #   with:
+      #     role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+      #     aws-region: ${{ vars.AWS_REGION }}
+      # - uses: aws-actions/amazon-ecr-login@v2
+      # - name: kube context
+      #   run: aws eks update-kubeconfig --name "${{ vars.EKS_CLUSTER }}" --alias "exodus-$ENVIRONMENT"
+
+      # ---- Cloud-neutral: images, Helm, deploy, smoke test -----------------------------------
+      # - uses: docker/setup-buildx-action@v3
+      # - name: build and push images
+      #   run: |
+      #     for app in $SERVICES; do
+      #       docker buildx build --push --target service --build-arg APP=$app \
+      #         -t "$IMAGE_REGISTRY/exodus-$app:$APP_VERSION" .
+      #     done
+      #     docker buildx build --push --target migration -t "$IMAGE_REGISTRY/exodus-migration:$APP_VERSION" .
+      # - uses: azure/setup-helm@v4
+      # - uses: pnpm/action-setup@v4
+      # - uses: actions/setup-node@v5
+      #   with:
+      #     node-version-file: .nvmrc
+      #     cache: pnpm
+      # - run: pnpm install --frozen-lockfile
+      # - name: deploy (migrations first, then services)
+      #   run: |
+      #     projects=$(printf '@exodus/%s,' $SERVICES)
+      #     pnpm nx run-many -t deploy:helm --configuration="$ENVIRONMENT" -p "${projects%,}" --parallel=1
+      # - name: smoke test the deployed environment (vars AUTH_URL, ACCOUNT_URL)
+      #   # Creates a test account: never in production.
+      #   if: ${{ inputs.environment != 'production' && vars.AUTH_URL != '' && vars.ACCOUNT_URL != '' }}
+      #   run: bash tools/e2e/smoke.sh
+      #   env:
+      #     AUTH_URL: ${{ vars.AUTH_URL }}
+      #     ACCOUNT_URL: ${{ vars.ACCOUNT_URL }}
+      #     WAIT_SECONDS: '60'

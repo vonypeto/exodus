@@ -1,5 +1,8 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayUnique,
+  IsArray,
+  IsEmail,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -12,11 +15,37 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { AccountStatus } from '@exodus/common';
+import { AccountRole, AccountStatus } from '@exodus/common';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@exodus/repository';
 
 /** base64url of a 16-byte id. */
 const CURSOR = /^[A-Za-z0-9_-]{22}$/;
+const USERNAME = /^[a-zA-Z0-9_.-]{3,32}$/;
+const PASSWORD_MIN_LENGTH = 12;
+const PASSWORD_MAX_LENGTH = 128;
+
+export class RegisterMemberDto {
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
+
+  @Matches(USERNAME, { message: 'username must be 3-32 chars: letters, digits, _ . -' })
+  username!: string;
+
+  /** Length over complexity (NIST SP 800-63B); max length bounds hashing cost. */
+  @IsString()
+  @MinLength(PASSWORD_MIN_LENGTH)
+  @MaxLength(PASSWORD_MAX_LENGTH)
+  password!: string;
+}
+
+export class CreateMemberDto extends RegisterMemberDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsEnum(AccountRole, { each: true })
+  roles?: AccountRole[];
+}
 
 export class UpdateProfileDto {
   @IsOptional()

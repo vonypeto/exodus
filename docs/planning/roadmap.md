@@ -15,17 +15,16 @@ analysis. Update the status here and in the epic in the same change.
 
 ```mermaid
 flowchart LR
-    U["Client apps"] -->|HTTPS + JWT| AUTH["auth service<br/>register, login, tokens, JWKS"]
-    U -->|HTTPS + JWT| ACC["account service<br/>accounts API"]
-    AUTH -->|MemberRegistered| K
-    K -->|MemberRegistered| ACCC["account async-event consumer"] --> ES
+    U["Client apps"] -->|HTTPS + JWT| AUTH["auth service<br/>login, tokens, JWKS"]
+    U -->|HTTPS + JWT| ACC["account service<br/>register, accounts API"]
     ACC -->|events| ES[("Event store<br/>MongoDB")]
     ES -->|Arque stream| K{{"Kafka / Redpanda"}}
     K --> PROJ["account projection"] --> RM[("Account read model")]
-    ACC -->|async events| K
-    K -->|AccountStatusChanged| AUTHC["auth async-event consumer"]
+    K --> AUTHP["auth account projection"] --> ADB[("Auth DB<br/>credentials, sessions")]
+    ACC -->|AccountCreated| K
+    K --> ACCC["account async-event consumer<br/>side effects"]
     AUTH --- R[("Redis<br/>throttling, locks")]
-    AUTH --- ADB[("Auth DB<br/>credentials, sessions")]
+    AUTH --- ADB
 ```
 
 Full C4 views: [architecture/overview.md](../architecture/overview.md).

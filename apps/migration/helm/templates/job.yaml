@@ -1,0 +1,41 @@
+{{- $ctx := dict "Values" (include "exodus.environmentValues" . | fromYaml) "Chart" .Chart "Release" .Release -}}
+{{- include "exodus.configMap" $ctx }}
+{{ include "exodus.externalSecret" $ctx }}
+{{- with $ctx.Values }}
+---
+# One Job per release revision: `helm upgrade --install --wait --wait-for-jobs` returns only
+# after the migrations succeeded, so the service charts are deployed onto the new schema.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-%d" $.Chart.Name $.Release.Revision }}
+  labels:
+    {{- include "exodus.labels" (list $ctx "job") | nindent 4 }}
+spec:
+  backoffLimit: {{ .backoffLimit }}
+  ttlSecondsAfterFinished: {{ .ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        {{- include "exodus.labels" (list $ctx "job") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- with .imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: migration
+          image: {{ include "exodus.image" $ctx }}
+          imagePullPolicy: {{ .image.pullPolicy | default "IfNotPresent" }}
+          args:
+            {{- toYaml .args | nindent 12 }}
+          envFrom:
+            {{- include "exodus.envFrom" $ctx | nindent 12 }}
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          securityContext:
+            {{- include "exodus.securityContext" $ctx | nindent 12 }}
+{{- end }}

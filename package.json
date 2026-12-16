@@ -17,7 +17,13 @@
     "migrate:status": "nx run @exodus/migration:status",
     "skills:install": "npx skills install --frozen-lockfile",
     "skills:check": "npx skills check",
-    "test:postgres": "NODE_OPTIONS=--experimental-vm-modules jest"
+    "test:postgres": "NODE_OPTIONS=--experimental-vm-modules jest",
+    "test:e2e": "bash tools/e2e/smoke.sh",
+    "docker:up": "docker compose --profile services up -d --build --wait",
+    "docker:up:auth": "docker compose --profile auth up -d --build --wait",
+    "docker:up:account": "docker compose --profile account up -d --build --wait",
+    "docker:down": "docker compose --profile services down",
+    "deploy:k8s:test": "bash deploy/k8s/test/deploy.sh"
   },
   "private": true,
   "engines": {
@@ -41,6 +47,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "commander": "^15.1.0",
+    "dataloader": "^2.2.3",
     "debug": "4.4.3",
     "decimal.js": "^10.6.0",
     "drizzle-orm": "^0.45.4",
@@ -85,6 +92,7 @@
     "nx": "24.1.1",
     "oxlint": "^1.98.0",
     "prettier": "^3.10.3",
+    "rollup": "4.53.3",
     "rollup-plugin-swc3": "^0.12.3",
     "supertest": "^7.3.2",
     "tsconfig-paths": "^4.2.0",

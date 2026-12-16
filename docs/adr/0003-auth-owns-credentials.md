@@ -10,21 +10,28 @@ are immutable and fan out to every consumer, so secrets there can never be remov
 
 ## Decision
 
-- `apps/auth` stores credentials (scrypt hash) and sessions in its own database.
-- `apps/account` stores identity profile and status; its events carry no secrets.
-- Registration: auth creates the credential and publishes `MemberRegistered`; the account service creates the
-  account from that event. (Originally a synchronous HTTP saga; superseded by [ADR 0009](0009-services-communicate-through-async-events.md).)
-- Account status changes reach auth as the `AccountStatusChanged` integration event, which disables the
-  credential and revokes sessions.
+- `apps/auth` owns credentials (scrypt hash) and sessions in its own database, and is the only service that
+  verifies passwords and issues tokens.
+- `apps/account` owns identity, profile and status. Members are created there (`registerMember`); see
+  [ADR 0009](0009-services-communicate-through-async-events.md).
+- Credentials are a projection of account events (auth's `auth.projection.account`): `MemberAccountCreated`
+  creates the credential, `MemberAccountStatusChanged` disables it (revoking sessions) or re-enables it.
+- `MemberAccountCreated` carries `passwordHash` (scrypt, hashed by the account service with
+  `@exodus/password-hasher`). A plaintext password or token never goes in an event. The account aggregate state
+  and read model never store the hash.
 
 ## Alternatives considered
 
 | Option | Why not |
 |---|---|
-| Account service also stores the password hash | Couples identity lifecycle with secrets; every account consumer sees hash events |
-| Auth reads account's event store | Cross-service data coupling |
+| Plaintext password in the event, hashed by auth | Plaintext in an immutable store |
+| Auth registers members and publishes `MemberRegistered` (earlier ADR 0009) | Two-service use case with compensation; see 0009 |
+| Auth reads account's read model or calls account | Cross-service data or availability coupling |
 
 ## Consequences
 
-- Positive: secrets confined to one service; clear ownership; each service can choose its database.
-- Negative: registration spans two services (handled by an idempotent consumer + compensation on publish failure).
+- Positive: sign-in data and sessions stay in one service; credentials can be rebuilt from the event store.
+- Negative: the hash is in the immutable event store and on the event stream, so it cannot be deleted and is
+  exposed to anyone who can read either. Mitigations: hash only (scrypt, per-password salt); Kafka is internal;
+  consumers other than auth ignore the field.
+- Negative: a new member can sign in only after auth's projection has run (`401` for a moment after registering).

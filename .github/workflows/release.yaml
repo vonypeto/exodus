@@ -1,0 +1,75 @@
+# Cut a release: bump the version (patch = 0.1.1, minor = 0.2.0, major = 1.0.0, or an exact
+# version), commit, tag vX.Y.Z, publish a GitHub Release, then deploy that tag to staging and
+# production (production waits for approval on the `production` environment).
+# Hotfix: run this workflow on a branch cut from the release tag (`hotfix/0.1.1` from v0.1.0)
+# with bump = patch, then merge the fix back to main.
+# DISABLED for now: the steps that commit, tag, push and publish, and the staging/production
+# deploy jobs below, are commented out.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: Exact version instead of a bump (e.g. 0.1.1)
+        required: false
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          # A token allowed to push to a protected branch (GitHub App or PAT); falls back to GITHUB_TOKEN.
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - id: bump
+        name: next version (preview only while disabled)
+        run: |
+          npm version "${{ inputs.version || inputs.bump }}" --no-git-tag-version >/dev/null
+          echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+          echo "Release v$(node -p 'require("./package.json").version') is prepared but not enabled."
+      # - name: commit, tag and push
+      #   run: |
+      #     VERSION="${{ steps.bump.outputs.version }}"
+      #     git config user.name "github-actions[bot]"
+      #     git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      #     git commit -am "chore(release): v$VERSION"
+      #     git tag -a "v$VERSION" -m "v$VERSION"
+      #     git push origin HEAD "v$VERSION"
+      # - name: GitHub Release
+      #   run: gh release create "v${{ steps.bump.outputs.version }}" --generate-notes --verify-tag
+      #   env:
+      #     GH_TOKEN: ${{ github.token }}
+
+  # staging:
+  #   needs: release
+  #   uses: ./.github/workflows/deploy.yaml
+  #   with:
+  #     environment: staging
+  #     version: ${{ needs.release.outputs.version }}
+  #     ref: v${{ needs.release.outputs.version }}
+  #   secrets: inherit
+
+  # production:
+  #   needs: [release, staging]
+  #   uses: ./.github/workflows/deploy.yaml
+  #   with:
+  #     environment: production
+  #     version: ${{ needs.release.outputs.version }}
+  #     ref: v${{ needs.release.outputs.version }}
+  #   secrets: inherit

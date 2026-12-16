@@ -12,7 +12,7 @@ Full rules: `docs/guides/validation.md`. Never report success from assumption.
 ```bash
 pnpm typecheck
 pnpm lint
-pnpm test <touched spec files>          # only what you touched while iterating
+TEST_RETRIES=0 pnpm test <touched spec files>   # only what you touched while iterating
 ```
 
 Re-read your own diff (`git diff`) once. Every new behaviour has a test that failed before the change.
@@ -38,11 +38,12 @@ bodies, events).
 ## 4. QA with real-run proof
 
 Pick the proofs that match the change (table in `docs/guides/validation.md`):
-- full `pnpm test --maxWorkers=2` once,
+- full `TEST_RETRIES=0 pnpm test --maxWorkers=2` once (retries would hide flaky failures),
 - repository changes: contract suite on in-memory, MongoDB **and** PostgreSQL (enable the PGlite fixture in a
   temporary copy of the skipped spec, run with `NODE_OPTIONS=--experimental-vm-modules`, delete the copy),
 - bootstrap/DI/build changes: `pnpm nx build @exodus/<svc>`, boot `dist/<svc>/main.js`, call `/health` and a
   real route,
+- cross-service flows, Docker/Helm changes: `pnpm docker:up` (or `pnpm deploy:k8s:test <svc>`) then `pnpm test:e2e`,
 - docs: Mermaid diagrams still render.
 
 ## 5. Report

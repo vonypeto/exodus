@@ -29,7 +29,7 @@ export enum AccountCommand {
 
 export type CreateMemberAccountCommand = Command<
   AccountCommand.CreateMemberAccount,
-  [{ email: string; username: string; roles: AccountRole[] }]
+  [{ email: string; username: string; roles: AccountRole[]; passwordHash: string }]
 >;
 export type UpdateProfileCommand = Command<
   AccountCommand.UpdateProfile,
@@ -112,8 +112,12 @@ export const accountEventHandlers: AccountEventHandler[] = [
   {
     type: EventType.MemberAccountCreated,
     handle(_, event) {
+      // The password hash is for the auth projection only: it never enters the state.
+      const { email, username, roles } = event.body;
       return {
-        ...event.body,
+        email,
+        username,
+        roles,
         type: AccountType.Member,
         status: AccountStatus.ACTIVE,
         createdAt: event.timestamp,

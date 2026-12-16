@@ -1,14 +1,15 @@
 import { KeyObject } from 'crypto';
 import { generateKeyPair } from 'jose';
+import { ObjectId } from '@exodus/object-id';
 import { InMemoryRepository } from '@exodus/repository';
 import { Credential, CredentialStatus } from '../credential/repositories/credential.repository';
 import { InMemoryLoginThrottler } from '../login-throttle/login-throttler';
-import { PasswordHasher } from '../password/password-hasher';
+import { PasswordHasher } from '@exodus/password-hasher';
 import { Session } from '../session/repositories/session.repository';
 import { TokenService } from '../token/token.service';
 import { AuthService } from './auth.service';
 import {
-  IdentityTakenError,
+  AccountRole,
   InvalidCredentialsError,
   InvalidRefreshTokenError,
   TooManyAttemptsError,
@@ -32,48 +33,51 @@ async function setup() {
     credentials,
     sessions,
     new InMemoryLoginThrottler({ maxAttempts: 3, windowSeconds: 60 }),
-    new PasswordHasher({ N: 2 ** 10, r: 8, p: 1 }),
+    hasher,
     { refreshTokenTtlSeconds: 3600 },
     tokens
   );
   return { auth, credentials, sessions };
 }
 
-const REGISTER_INPUT = { email: 'Ada@Example.com', username: 'Ada', password: PASSWORD };
+const hasher = new PasswordHasher({ N: 2 ** 10, r: 8, p: 1 });
 
-/** Registers Ada and returns her first token pair. */
-const register = async (auth: AuthService) => (await auth.register(REGISTER_INPUT, client)).tokens;
+/** Ada's credential, as the account projection creates it from `MemberAccountCreated`. */
+async function createAda(auth: AuthService) {
+  const input = {
+    id: ObjectId.generate(),
+    email: 'ada@example.com',
+    username: 'ada',
+    roles: [AccountRole.Member],
+    passwordHash: await hasher.hash(PASSWORD),
+  };
+  await auth.createCredential(input);
+  return input;
+}
+
+async function register(auth: AuthService) {
+  await createAda(auth);
+  return auth.login({ identifier: 'ada', password: PASSWORD }, client);
+}
 
 describe('AuthService', () => {
-  test('register creates an ACTIVE credential and a token pair, and returns the identity for MemberRegistered', async () => {
+  test('createCredential stores an ACTIVE credential; replaying it changes nothing', async () => {
     const { auth, credentials } = await setup();
 
-    const registration = await auth.register(REGISTER_INPUT, client);
+    const ada = await createAda(auth);
+    await auth.createCredential(ada);
 
-    const credential = await credentials.findOne({ email: 'ada@example.com' });
-    expect(credential?.status).toBe(CredentialStatus.ACTIVE);
-    expect(credential?.passwordHash).not.toContain(PASSWORD);
-    expect(registration.account.equals(credential!.id)).toBe(true);
-    expect(registration).toMatchObject({ email: 'ada@example.com', username: 'ada' });
-    expect(registration.tokens).toMatchObject({ tokenType: 'Bearer', expiresIn: 900 });
+    expect(await credentials.count()).toBe(1);
+    const credential = await credentials.findById(ada.id);
+    expect(credential).toMatchObject({ email: 'ada@example.com', status: CredentialStatus.ACTIVE });
   });
 
-  test('register rejects a taken email or username', async () => {
-    const { auth } = await setup();
-    await register(auth);
+  test('createCredential does not throw when another account already uses the identity', async () => {
+    const { auth, credentials } = await setup();
+    const ada = await createAda(auth);
 
-    await expect(register(auth)).rejects.toBeInstanceOf(IdentityTakenError);
-  });
-
-  test('cancelRegistration removes the credential, revokes its session, and frees the identity', async () => {
-    const { auth, credentials, sessions } = await setup();
-    const { account } = await auth.register(REGISTER_INPUT, client);
-
-    await auth.cancelRegistration(account);
-
-    expect(await credentials.count()).toBe(0);
-    expect(await sessions.count({ revokedAt: null })).toBe(0);
-    await expect(register(auth)).resolves.toBeDefined();
+    await expect(auth.createCredential({ ...ada, id: ObjectId.generate() })).resolves.toBeUndefined();
+    expect(await credentials.count()).toBe(1);
   });
 
   test('login accepts email or username (case-insensitive)', async () => {

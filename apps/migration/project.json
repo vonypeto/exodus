@@ -3,7 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "apps/migration/src",
   "projectType": "application",
-  "tags": ["type:tool", "scope:shared"],
+  "tags": [
+    "type:tool",
+    "scope:shared"
+  ],
   "targets": {
     "create": {
       "executor": "nx:run-commands",
@@ -35,7 +38,30 @@
     },
     "test": {
       "executor": "nx:run-commands",
-      "options": { "command": "jest apps/migration" }
+      "options": {
+        "command": "jest apps/migration"
+      }
+    },
+    "docker:build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "docker build --target migration -t exodus/migration:latest ."
+      }
+    },
+    "deploy:helm": {
+      "executor": "nx:run-commands",
+      "configurations": {
+        "development": {
+          "command": "helm dependency build apps/migration/helm >/dev/null && helm upgrade --install migration apps/migration/helm --kube-context exodus-development -n ${NAMESPACE:-exodus} --create-namespace --set environment=development --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-migration} --atomic --wait --wait-for-jobs --timeout 10m"
+        },
+        "staging": {
+          "command": "helm dependency build apps/migration/helm >/dev/null && helm upgrade --install migration apps/migration/helm --kube-context exodus-staging -n ${NAMESPACE:-exodus} --create-namespace --set environment=staging --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-migration} --atomic --wait --wait-for-jobs --timeout 10m"
+        },
+        "production": {
+          "command": "helm dependency build apps/migration/helm >/dev/null && helm upgrade --install migration apps/migration/helm --kube-context exodus-production -n ${NAMESPACE:-exodus} --create-namespace --set environment=production --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-migration} --atomic --wait --wait-for-jobs --timeout 10m"
+        }
+      },
+      "defaultConfiguration": "development"
     }
   }
 }

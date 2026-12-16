@@ -21,7 +21,7 @@ errors go through one global filter.
 | Filters | `equal`, `notEqual`, `in`, `notIn`, ranges, `startsWith`, `contains`, nested `and`/`or`; `normalizeFilter` + per-driver translation; input limits | `packages/repository/src/libs/filter.ts` |
 | Pagination | `connection()` keyset (cursor) on all drivers; `count(filter, { limit })`; `createMany` | `packages/repository/src/libs/connection.ts` |
 | Scaling | Mongo `readPreference` + `maxTimeMS`; Postgres batched inserts, `COLLATE "C"` ids (no read replica yet) | `packages/{mongodb,postgresql}-repository` |
-| CQRS | `AccountService` (commands) / `AccountQueryService` (reads); `GET /accounts` returns `{ edges, pageInfo }` | `apps/account/src/features/account` |
+| CQRS | `AccountService`: commands go to the aggregate, reads to the read model (`list`, `findByIds` via `DataloaderService`); `GET /accounts` returns `{ edges, pageInfo }` | `apps/account/src/features/account` |
 | Migrations | Mongo `{status:1,_id:-1}`; Postgres `COLLATE "C"` + `(status, id)` | `apps/migration/migrations/*/1797388920-*` |
 | Tests | `apps/auth/tests/{setup.ts,helpers,app}`; one spec per endpoint; independent data | `apps/auth/tests`, `apps/migration/tests` |
 | HTTP | helmet, CORS, keep-alive/headers timeouts in `configureHttpApp` | `packages/nestjs-infra/src/libs/http.ts` |
@@ -63,15 +63,27 @@ both bundles build; the auth bundle was smoke-tested over HTTP against a real mo
 - `EventType` was cleaned before the first deployment (deprecated ids removed, renumbered 1-3). A local
   event store created before this change holds the old ids: reset it with `docker compose down -v`.
 
-## Update: registration is event-driven (ADR 0009)
+## Update: registration on the account aggregate (ADR 0009, rewritten)
 
-- Auth no longer calls the account service over HTTP. `POST /auth/register` creates the credential and session,
-  then the controller dispatches `MemberRegistered` to the account context; on publish failure it undoes the
-  registration and returns `503 REGISTRATION_UNAVAILABLE`.
-- The account `--mode asyncevent` workload creates the account (idempotent on id) and dispatches `AccountCreated`.
-  It now needs the account databases and Kafka producer settings, like the app mode.
-- Removed: `POST/GET /internal/accounts`, `InternalApiKeyGuard`, `INTERNAL_API_KEY`, `ACCOUNT_SERVICE_URL`,
-  the `account-client` feature, `CredentialStatus.PENDING`. The auth app mode now needs `KAFKA_BROKERS`.
-- Behaviour change for clients: right after registering, `GET /accounts/me` can be `404` until the consumer runs.
-- Tests: `apps/auth/tests/app/post-auth-register.spec.ts` (event dispatched; 503 + rollback),
-  `apps/account/tests/async-event/member-registered.spec.ts` (create, redelivery, conflicting id).
+Replaces the earlier event-driven registration (`POST /auth/register` + `MemberRegistered`); the owner chose
+the Opexa model. Rule of thumb: aggregate command to create/change state, projection for state another service
+owns, async event for side effects.
+
+- `POST /accounts/register` (public) and `POST /accounts` (Admin, optional `roles`) both call
+  `AccountService.registerMember`: uniqueness checked against the read model, password hashed with scrypt
+  (`@exodus/password-hasher`, moved out of auth), `CreateMemberAccount` on the aggregate. `MemberAccountCreated`
+  carries `passwordHash`; aggregate state and read model never store it (ADR 0003).
+- Auth: new `--mode projection --projections account` (`auth.projection.account`) creates credentials from
+  `MemberAccountCreated` and disables/enables them from `MemberAccountStatusChanged`. Login can `401` until it
+  has run. Auth's app mode no longer needs Kafka; the projection needs `EVENT_STORE_MONGODB_URI`.
+- `AccountCreated` is the only async event: dispatched by the account controller to `[AsyncEventContexts.Account]`,
+  a failed dispatch is logged.
+- Removed: `POST /auth/register`, `cancelRegistration`, `RegistrationUnavailableError`, `MemberRegistered`,
+  `AccountStatusChanged`, `*AsyncEventTargets`, `AsyncEventContexts.Auth`, auth's `asyncevent` mode.
+- Deployment: compose `auth-async` → `auth-projection`; root `Dockerfile` (targets `service`, `migration`)
+  replaces the per-app Dockerfiles; Helm charts `apps/{auth,account,migration}/helm` + `deploy/helm/exodus-lib`;
+  `deploy/k8s/test/`; `tools/e2e/smoke.sh`.
+- Tests: `apps/account/tests/app/post-accounts-register.spec.ts`, `post-accounts.spec.ts`,
+  `apps/auth/tests/account-projection/account-projection.spec.ts`.
+- Open: `apps/auth/project.json` still has `dev:asyncevent` (mode removed) and no `dev:projection` target.
+- Upgrade path: Opexa's reservation pattern for race-free uniqueness. No DataLoader (REST, no N+1).
