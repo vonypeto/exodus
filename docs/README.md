@@ -13,7 +13,8 @@ and planning. Pick the row that matches what you want to do.
 | Version, release, hotfix, roll back | [guides/releasing.md](guides/releasing.md) |
 | Deploy on AWS (EKS, MSK, ElastiCache, Secrets Manager, ALB) | [guides/deploy-aws.md](guides/deploy-aws.md) |
 | Understand the system | [architecture/overview.md](architecture/overview.md) (C4 context, containers, flows) |
-| Pick up someone else's work | [handover/](handover/README.md) (newest first) |
+| Pick up or hand over work | [guides/handover.md](guides/handover.md) (pull requests, backlog, personal notes) |
+| See known gaps not planned yet | [planning/backlog.md](planning/backlog.md) |
 
 ## Understand
 
@@ -45,5 +46,5 @@ and planning. Pick the row that matches what you want to do.
 | Local Docker stack, ports, resetting data | [runbooks/local-infrastructure.md](runbooks/local-infrastructure.md) |
 | Known failures and fixes | [runbooks/troubleshooting.md](runbooks/troubleshooting.md) |
 
-**Keeping docs current** is part of the definition of done (see `AGENTS.md`): update the story status, the
-affected guide and, for multi-session work, a handover note.
+**Keeping docs current** is part of the definition of done (see `AGENTS.md`): update the story status and the
+affected guide; `docs/` holds lasting knowledge only, status goes in the pull request.

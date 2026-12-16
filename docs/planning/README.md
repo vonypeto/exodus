@@ -8,6 +8,7 @@ Read this before starting work. Every change belongs to a **story** inside an **
 | [roadmap.md](roadmap.md) | Epics in priority order with status. Start here. |
 | [epics/](epics/) | One file per epic: goal, stories with acceptance criteria, technical analysis with sequence diagrams, tasks, risks. |
 | [TEMPLATE.md](TEMPLATE.md) | Copy to start a new epic. |
+| [backlog.md](backlog.md) | Known gaps not in a story yet. |
 | [../architecture/overview.md](../architecture/overview.md) | High-level system architecture (C4 context and containers). |
 
 ## Workflow
@@ -19,7 +20,7 @@ flowchart LR
     A --> T["Technical analysis<br/>sequence diagram, data, risks"]
     T --> B["Build<br/>failing test first"]
     B --> V["Validate<br/>review + QA (docs/guides/validation.md)"]
-    V --> D["Done<br/>status + handover updated"]
+    V --> D["Done<br/>status + docs updated, PR describes it"]
 ```
 
 1. **Epic** — one user-visible outcome. Write the goal in one sentence and what is out of scope.
@@ -39,7 +40,8 @@ flowchart LR
 
 - Every acceptance criterion has a passing test; `pnpm typecheck`, `pnpm lint`, `pnpm test` green.
 - Validated with the `validate-change` loop (independent review, real-run proof).
-- Docs and the epic status updated; a handover note for multi-session work.
+- Docs and the epic status updated; the PR description says what was and was not verified; open gaps are in
+  [backlog.md](backlog.md).
 
 ## For AI agents
 

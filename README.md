@@ -51,8 +51,8 @@ Full guide: [docs/guides/getting-started.md](docs/guides/getting-started.md).
 
 ## Documentation
 
-Start at [docs/README.md](docs/README.md): architecture (C4 + Mermaid), ADRs, guides, runbooks, API reference
-and handover notes.
+Start at [docs/README.md](docs/README.md): planning, architecture (C4 + Mermaid), ADRs, guides, runbooks and API
+reference. Work-in-progress status lives in pull requests, not in `docs/`.
 
 ## Working with AI agents
 

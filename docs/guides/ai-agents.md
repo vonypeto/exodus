@@ -22,7 +22,7 @@
 | `database-migration` | Any schema/index/backfill change |
 | `clean-code-review` | Reviewing or refactoring for SOLID/DRY/clean code |
 | `validate-change` | Before saying "done": review rounds + real-run proof (`docs/guides/validation.md`) |
-| `handover` | Ending a session or passing work on |
+| `handover` | Ending a session or passing work on: PR description, lasting facts into `docs/`, notes in `.notes/` |
 
 ## External skills with skills.sh
 
@@ -71,4 +71,5 @@ Frontend work uses these three; see [frontend.md](frontend.md#agent-skills-for-f
    (`project-planning`; `exodus-architecture` for bigger changes); work on a feature branch.
 2. Build: follow the relevant skill; run `pnpm typecheck` and the touched tests.
 3. Validate: `validate-change` (`code-reviewer` sub-agent, 2+ rounds, QA with `TEST_RETRIES=0` and real-run proof).
-4. Finish: `handover` skill → note in `docs/handover/`, docs updated. Commit/push only when asked.
+4. Finish: `handover` skill → PR description from the template, docs updated, personal notes in `.notes/`.
+   Commit/push only when asked.

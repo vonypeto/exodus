@@ -52,6 +52,10 @@ health
 
 .claude/worktrees
 .claude/settings.local.json
+
+# personal notes and agent instructions (docs/guides/handover.md)
+.notes/
+CLAUDE.local.md
 .nx/polygraph
 .nx/self-healing
 .nx/migrate-runs

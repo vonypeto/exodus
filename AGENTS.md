@@ -123,7 +123,9 @@ stories with acceptance criteria, technical analysis). Find or write the story b
       proof (e.g. contract suite on Mongo **and** PGlite, built bundle booted); the report lists what is unverified.
 - [ ] Docs updated when behaviour, configuration or architecture changed (`docs/`, ADR if a decision was made).
 - [ ] `.env.sample` updated for new configuration keys.
-- [ ] A handover note in `docs/handover/` for multi-session or multi-person work (template provided).
+- [ ] The pull request description follows `.github/pull_request_template.md` (verified / not verified, deploy notes);
+      gaps left open are in `docs/planning/backlog.md`. No dated status files in `docs/` ([handover guide](docs/guides/handover.md)).
+- [ ] Personal and agent session notes only in the git-ignored `.notes/` (personal agent instructions: `CLAUDE.local.md`).
 
 ## Skills and sub-agents
 

@@ -1,36 +1,41 @@
 ---
 name: handover
-description: Write a handover note and bring Exodus documentation up to date at the end of a work session or before passing work to another person or agent. Use when the user says "handover", "wrap up", "document what we did", "end of day", or when a multi-step change is finished.
+description: Hand Exodus work over at the end of a session or before passing it to another person or agent — fill the pull request description, move lasting facts into docs/ (ADRs, guides, backlog, epic status) and keep personal notes in the git-ignored .notes/. Use when the user says "handover", "wrap up", "document what we did", "end of day", or when a multi-step change is finished.
 ---
 
 # Handover
 
+Rules: [docs/guides/handover.md](../../../docs/guides/handover.md). Never create dated status files in `docs/`.
+
 ## 1. Gather facts (don't guess)
 
 - `git status`, `git log --oneline main..HEAD`, `git diff --stat main...HEAD`
-- Test/typecheck results you actually ran (`pnpm typecheck`, `TEST_RETRIES=0 pnpm test`), with counts.
-- Open questions, TODOs, anything skipped or not verified.
+- Results you actually ran (`pnpm typecheck`, `TEST_RETRIES=0 pnpm test`, smoke test), with counts.
+- What was skipped or not verified.
 
-## 2. Write `docs/handover/YYYY-MM-DD-<topic>.md` from `docs/handover/TEMPLATE.md`
+## 2. Pull request description
 
-Sections: Summary · What changed (by area, with paths) · How to verify (exact commands) · Decisions
-(link ADRs) · Known issues / risks · Next steps (ordered) · Environment notes (env vars, migrations to run).
-State what was **not** verified as plainly as what was.
+Draft it from `.github/pull_request_template.md`: Summary (link the story) · Changes · How it was verified ·
+Not verified / risks · Deploy notes (env vars, migrations, deploy order). Show it to the user; open or update
+the PR only when they ask.
 
-## 3. Keep docs in sync
+## 3. Move lasting facts into docs/
 
-| If you changed… | Update |
+| If the work… | Update |
 |---|---|
-| Architecture, service boundaries, data flow | `docs/architecture/*.md` diagrams |
-| A significant decision (tech, pattern, trade-off) | New ADR `docs/adr/NNNN-title.md` from `0000-template.md` |
-| Endpoints or payloads | `docs/api/<service>.md` |
-| Config keys | `.env.sample` + `docs/guides/getting-started.md` |
-| Commands / workflow | `AGENTS.md` (keep it short) and `README.md` |
-| Story status | The epic in `docs/planning/epics/` and `docs/planning/roadmap.md` |
-| Docker, Helm, deploy scripts | `docs/guides/getting-started.md`, `docs/guides/deploy-aws.md` |
-| Migrations | mention them under "Environment notes" in the handover |
+| Changed architecture, service boundaries, data flow | `docs/architecture/*.md` diagrams |
+| Made a significant decision | New ADR `docs/adr/NNNN-title.md` from `0000-template.md` |
+| Changed endpoints or payloads | `docs/api/<service>.md` |
+| Added config keys | `.env.sample` + `docs/guides/getting-started.md` |
+| Changed commands / workflow | `AGENTS.md` (keep it short) and `README.md` |
+| Moved a story | The epic in `docs/planning/epics/` and `docs/planning/roadmap.md` |
+| Found a gap it did not fix | A row in `docs/planning/backlog.md` |
+| Changed Docker, Helm, deploy scripts | `docs/guides/getting-started.md`, `docs/guides/environments.md` |
 
-## 4. Finish
+## 4. Personal notes
 
-- Link the new handover note from `docs/handover/README.md` (newest first).
-- Summarise to the user in 3–5 lines with the note's path. Do not commit or push unless asked.
+Session details only useful to you or the agent go in `.notes/<topic>.md` (git-ignored). Never secrets.
+
+## 5. Finish
+
+Summarise to the user in 3–5 lines. Do not commit or push unless asked.
