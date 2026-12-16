@@ -49,6 +49,12 @@ sequenceDiagram
     end
 ```
 
+## Pinned versions (with reasons)
+
+| Package | Kept at | Why | Unblock by |
+|---|---|---|---|
+| `mongoose` / `mongodb` | 8.x / 6.x | Mongoose 9 brings MongoDB driver 7, whose connection handshake fails **only inside Jest** ("Missing required sub-document 'driver' in the client metadata document"); the same code works in Node 24 against `mongod` 8.3. | Re-test with the next driver 7.x / Jest release, then upgrade and run the full suite. |
+
 ## Risks
 
 - ESM-only majors (jose 6, p-queue 10, commander 15) need Jest transforms or Node `require(esm)`.

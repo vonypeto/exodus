@@ -14,3 +14,6 @@
 | `/accounts/me` lags after register | Projection hasn't processed the event yet | Service falls back to the aggregate; check the projection process is running |
 | `migrations are locked` | A previous run crashed holding the lock | Mongo: delete `_migrations/__lock__`; Postgres: the advisory lock drops with the session |
 | Kafka clients connect then hang | Wrong advertised listener | Host processes use `localhost:919N`; containers use `redpanda-N:9092` |
+| Jest: `Missing required sub-document 'driver' in the client metadata document` | MongoDB driver 7 (Mongoose 9) handshake inside Jest | Keep Mongoose 8 / driver 6 (EPIC-004) |
+| Every aggregate load times out (`Server selection timed out` in `findLatestSnapshot`) | Snapshot read required a secondary | Fixed: `secondaryPreferred` (single-node replica sets work) |
+| Jest: `Must use import to load ES Module` for `@nestjs/*` | NestJS 12 is ESM-only | Listed in `ESM_ONLY_PACKAGES` in `jest.config.js` |

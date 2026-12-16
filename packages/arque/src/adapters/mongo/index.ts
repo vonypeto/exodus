@@ -19,6 +19,9 @@ type Options = {
 
 export type MongoStoreAdapterOptions = Partial<Options>;
 
+/** Shape of a document in the `aggregates` collection. */
+type AggregateDocument = { _id: Buffer; version: number; timestamp: Date; final?: boolean };
+
 export class MongoStoreAdapter implements StoreAdapter {
   private readonly logger = {
     info: debug('arque:info:MongoStoreAdapter'),
@@ -175,11 +178,11 @@ export class MongoStoreAdapter implements StoreAdapter {
       async () => {
         const session = await EventModel.startSession();
 
+        // Retryable writes are a client setting (on by default), not a transaction option.
         session.startTransaction({
           writeConcern: {
             w: 1,
           },
-          retryWrites: true,
         });
 
         try {
@@ -250,7 +253,8 @@ export class MongoStoreAdapter implements StoreAdapter {
   }): Promise<void> {
     assert(params.aggregate.version > 0, 'aggregate version must be greater than 0');
 
-    const AggregateModel = <Model<{ final?: true }>>(await this.model('Aggregate'));
+    // `model()` returns a union of every Arque model; narrow to the aggregate document.
+    const AggregateModel = (await this.model('Aggregate')) as unknown as Model<AggregateDocument>;
 
     const aggregate = await AggregateModel.findOne({
       _id: params.aggregate.id,
@@ -267,11 +271,11 @@ export class MongoStoreAdapter implements StoreAdapter {
     await backOff(async () => {
       const session = await EventModel.startSession();
 
+      // Retryable writes are a client setting (on by default), not a transaction option.
       session.startTransaction({
         writeConcern: {
           w: 1,
         },
-        retryWrites: true,
       });
 
       try {
