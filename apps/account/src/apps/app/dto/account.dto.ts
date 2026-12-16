@@ -21,7 +21,7 @@ import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@exodus/repository';
 /** base64url of a 16-byte id. */
 const CURSOR = /^[A-Za-z0-9_-]{22}$/;
 const USERNAME = /^[a-zA-Z0-9_.-]{3,32}$/;
-const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MIN_LENGTH = 12;
 const PASSWORD_MAX_LENGTH = 128;
 
 export class RegisterMemberDto {

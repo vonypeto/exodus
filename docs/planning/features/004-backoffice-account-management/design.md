@@ -139,8 +139,9 @@ BOOTSTRAP_ADMIN_USERNAME=admin
 BOOTSTRAP_ADMIN_PASSWORD=<secret>
 ```
 
-All three set: create once; any missing: skip. These values skip the registration input rules, so keep them
-within those rules yourself ([api/account.md](../../../api/account.md)).
+All three set: create once; any missing: skip. A password shorter than 12 characters stops the account
+service at startup. The email and username skip the registration input rules, so keep them within those
+rules yourself ([api/account.md](../../../api/account.md)).
 
 **`AuditLogged`** contract: [005 design](../005-reports-and-audit-log/design.md#contracts). `changes` per action:
 `account.updated` the fields sent, `account.deleted` `{}`.
@@ -156,7 +157,7 @@ Built from the [design system](../../../ui/design-system.md#patterns).
 
 | Screen | Route | Who sees it | Purpose |
 |---|---|---|---|
-| Accounts | `/backoffice/accounts` | admin, `admin-accounts` on | Create, list, filter, edit, change status and delete accounts |
+| Accounts | `/backoffice/accounts` | admin, `admin-accounts` on | Create, search, filter, edit, change status and delete accounts |
 | Delete confirmation | browser dialog on that page | admin | Confirm a delete |
 
 **Screen flow**
@@ -165,33 +166,48 @@ Built from the [design system](../../../ui/design-system.md#patterns).
 flowchart LR
     H["Home, /"] -->|"admin"| P["Accounts, /backoffice/accounts"]
     P -->|"Edit"| E["Row in edit mode"]
-    E -->|"Save or Cancel"| P
+    E -->|"Save, Enter, Cancel or Escape"| P
+    P -->|"pick a status"| S["Confirm row"]
+    S -->|"Change status, Cancel or Escape"| P
     P -->|"Delete"| C["Confirm dialog"]
     C -->|"OK or Cancel"| P
     M["Member, or flag off"] -->|"opens the page"| A["Account, /account"]
     V["Visitor"] -->|"opens the page"| L["Sign in, /login"]
 ```
 
-**Wireframe:** `/backoffice/accounts`, then a row in edit mode and the delete dialog
+**Wireframe:** `/backoffice/accounts`, then a row in edit mode, the status confirm row and the delete dialog
 
 ```text
+Accounts (h1)
 ┌────────────────────────────────────────────────────────────────────────────────┐
 │ New account                                                                    │
-│ The member can sign in a moment later, once auth has projected the account.    │
-│ Email              Username           Password                                 │
-│ [              ]   [              ]   [              ]   [ Create account ]    │
+│ The new member can sign in a moment after the account is created.              │
+│ [ alert: why the create failed ]                                               │
+│ Email              Username           Password           Role                  │
+│ [              ]   [              ]   [              ]   [ Member   ▾ ]        │
+│                                       At least 12 characters.                  │
+│ [ Create account ]  Created grace. They can sign in in a moment.               │
 └────────────────────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────────────────┐
-│ Accounts                                                 [ All statuses   ▾ ]  │
-│ [ alert: why the last request failed ]                                         │
+│ All accounts                     [ Search by email    ]  [ All statuses   ▾ ]  │
+│                                  Type at least 3 characters                    │
+│ [ alert: why the last request failed ]  [ Try again ] (failed first load only) │
+│ Deleted bob.                                                                   │
 │ Username   Email              Name           Status           Actions          │
-│ ada        ada@example.com    Ada Lovelace   [ ACTIVE    ▾ ]  [Edit] [Delete]  │
-│ bob        bob@example.com    —              [ DELETED   ▾ ]  [Edit] [Delete]  │
+│ ada        ada@example.com    Ada Lovelace   [ Active    ▾ ]  [Edit] [Delete]  │
+│ pat        pat@example.com    —              [ Pending   ▾ ]  [Edit] [Delete]  │
+│ bob        bob@example.com    —              [ Deleted   ▾ ]  [Edit] [Delete]  │
 │                                 [ Load more ]                                  │
 └────────────────────────────────────────────────────────────────────────────────┘
 
 Row in edit mode:
-│ ada        ada@example.com    [ Ada ] [ Lovelace ]  (ACTIVE)  [Save] [Cancel]  │
+│ ada   ada@example.com   [ Ada ] [ Lovelace ]   (Active)   [Save] [Cancel]      │
+│                         [ +44 20 7946 0958  ]                                  │
+
+Status confirm row (under the account's row):
+│ Change ada from Active to Suspended? They can no longer sign in.               │
+│ Reason (optional)                                                              │
+│ [                      ]   [ Change status ]  [ Cancel ]                       │
 
 ┌───────────────────────────────────────────┐
 │ Delete ada? They can no longer sign in.   │
@@ -199,30 +215,43 @@ Row in edit mode:
 └───────────────────────────────────────────┘
 ```
 
-The filter offers "All statuses", `ACTIVE`, `SUSPENDED`, `INACTIVE`, `DELETED`: every status except
-`PENDING`, so pending accounts can only be listed under "All statuses" ([backlog](../../backlog.md)). The status control:
+The search hint shows only while 1 or 2 characters are typed. The filter offers "All statuses", Active,
+Pending, Suspended, Inactive and Deleted. The status control and its confirm row:
 [003](../003-account-profile-and-status/design.md#ui). In a `DELETED` row the status control, "Edit" and
 "Delete" are disabled.
 
 **States:**
 
-- **Loading:** the table shows one row, "Loading…". "Load more" reads "Loading…" and is disabled while the next
-  page loads.
-- **Empty:** "No accounts." (also when the filter matches nothing).
-- **Error:** one alert above the table shows the message of the request that failed (list, create, edit,
-  status or delete).
-- **Create:** field rules are checked first, with the message under the field. The button reads "Creating…"
-  and is disabled; on success the form clears and the list reloads (the new account shows once it is
-  projected).
-- **Edit:** "Save" is disabled while saving; on success the row leaves edit mode and shows the response.
-- **Delete:** the dialog asks "Delete {username}? They can no longer sign in."; OK shows the row as `DELETED`
-  at once, Cancel changes nothing.
+- **Loading:** the table shows one announced row, "Loading…". "Load more" reads "Loading…" and is disabled
+  while the next page loads (announced as "Loading more accounts…").
+- **Empty:** after a successful load, "No accounts." or, with a search or filter, "No accounts match."
+- **Search:** searches emails by part from 3 characters, 300 ms after typing stops; fewer characters send
+  no search and show "Type at least 3 characters". A new search or filter starts again from the first page
+  and closes any open edit or confirm row.
+- **Error:** a plain message in the alert above the table for the list, edit, status change or delete; a
+  failed first load adds "Try again". Starting a new edit, status change or delete clears an old row error.
+  An account deleted elsewhere (`410`): "This account has been deleted.", its row closes, focus moves to
+  "All accounts" and the list reloads.
+- **Create:** field rules are checked in the app first, with the `/register` messages under the fields; the
+  password shows "At least 12 characters." before any submit. The button reads "Creating…" and is disabled.
+  A create error shows in the alert above the create fields. On success the form clears, "Created
+  {username}. They can sign in in a moment." is announced, and the new account is put first in every loaded
+  list it matches, although the list (a projection) has not caught up yet.
+- **Edit:** focus moves to "First name"; Enter saves, Escape or Cancel leaves edit mode. While saving, "Save"
+  reads "Saving…" and both buttons are disabled; on success the row shows the response and focus returns to
+  its "Edit" button. Inputs keep the `/account` limits (names 100, phone 32 characters); a cleared phone
+  number that was saved before is removed.
+- **Delete:** the dialog asks "Delete {username}? They can no longer sign in."; OK shows the row as Deleted
+  at once, announces "Deleted {username}." and moves focus to "All accounts"; Cancel changes nothing.
 - **More pages:** "Load more" shows only while another page exists.
 - **No access:** a visitor is sent to `/login`; a member, or an admin with `admin-accounts` off, to `/account`.
 
-**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). The filter
-is named "Filter by status", each status control "Status of {username}", and the edit inputs "First name" and
-"Last name". The delete dialog is the browser's own, so it works with the keyboard.
+**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility).
+"Accounts" is the page's `h1` (tab: "Accounts · Exodus"); "New account" and "All accounts" are `h2`. The
+search box is named "Search by email" (its hint is tied to it), the filter "Filter by status", each status
+control "Status for {username}", and the row buttons "Edit {username}" and "Delete {username}". The edit
+inputs are named "First name", "Last name" and "Phone number" (the format is in its tooltip and
+placeholder). The delete dialog is the browser's own, so it works with the keyboard.
 
 ## Data model
 

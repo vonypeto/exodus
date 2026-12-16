@@ -222,6 +222,9 @@ export class MongooseRepository<T extends Entity> implements Repository<T> {
         collection: options.collection ?? `${options.name.toLowerCase()}s`,
         versionKey: false,
         id: false,
+        // Keep empty objects (e.g. `changes: {}`) instead of dropping them, so documents read back
+        // with the same shape as the PostgreSQL repository returns.
+        minimize: false,
       }
     );
     for (const [fields, indexOptions] of options.indexes ?? []) {

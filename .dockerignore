@@ -8,8 +8,11 @@ tmp
 .claude/settings.local.json
 **/*.log
 **/health
-.env
-.env.*
+**/.env*
 !.env.sample
+**/*.pem
+**/*.key
+.notes
+CLAUDE.local.md
 deploy
 docs

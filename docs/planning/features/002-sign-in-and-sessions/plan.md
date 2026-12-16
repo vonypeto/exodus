@@ -24,7 +24,7 @@ a compare-and-set; reuse revokes the session family. Token formats, rotation sta
 | Token check in every service | `packages/auth-guard/src/libs/` (`JwtAuthGuard`, `forRemoteJwks`) | shared by all services |
 | Hashing | `packages/password-hasher/src/libs/` | shared with 001 |
 | Errors | `packages/common/src/errors/auth.ts` | shared |
-| Web | `apps/web/src/routes/login.tsx`, `__root.tsx` (sign out), `index.tsx` (landing by role), `apps/web/src/features/auth/login-form.tsx`, `auth-api.ts`, `apps/web/src/lib/session.ts`, `api.ts` | — |
+| Web | `apps/web/src/routes/login.tsx`, `__root.tsx` (sign out), `index.tsx` (landing by role), `apps/web/src/features/auth/login-form.tsx`, `auth-api.ts`, `require-guest.ts` (signed-in users leave `/login`), `apps/web/src/lib/session.ts`, `api.ts` (refresh, session end), `apps/web/src/router.tsx` (opens `/login?ended=…`) | — |
 
 ## Data and events
 
@@ -53,7 +53,7 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 | Stolen access token | Valid until expiry | 15-minute lifetime ([ADR 0004](../../../adr/0004-es256-jwt-with-jwks.md)) |
 | No `AUTH_JWT_PRIVATE_KEY` | Production: auth does not start. Development: an ephemeral key, tokens invalid after a restart | Explicit failure where it matters |
 | JWKS unreachable from a service | That service answers `401` until it can fetch the keys. Fetched keys are kept by jose's `createRemoteJWKSet` cache (about 10 minutes, at most one refetch per 30 s), not by the `max-age` header | Recovers when auth is reachable |
-| Expired sessions | Deleted by the TTL index on `expiresAt` | No clean-up job needed |
+| Expired sessions | MongoDB deletes them with the TTL index on `expiresAt`; PostgreSQL keeps them | No clean-up job on MongoDB; PostgreSQL needs one (see risks) |
 
 ## Acceptance criteria → tests
 
@@ -69,11 +69,11 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 | AC8 | partly: `apps/auth/tests/app/get-auth-me.spec.ts` checks email, username, status and no hash; `id` and `roles` are not asserted |
 | AC9 | `apps/auth/tests/app/get-auth-me.spec.ts` |
 | AC10 | `apps/auth/tests/app/get-well-known-jwks.spec.ts` |
-| AC11 | partly: `apps/web/src/features/auth/login-form.test.tsx` checks the identifier message and that nothing is sent; the password field's message is not asserted |
-| AC12 | `apps/web/src/features/auth/login-form.test.tsx` |
-| AC13 | `apps/web/src/lib/api.test.ts` |
-| AC14 | `apps/web/src/lib/api.test.ts` |
-| AC15 | not covered |
+| AC11 | partly: `apps/web/tests/forms.test.tsx` ("shows field errors and does not submit when empty") checks the identifier message and that nothing is sent; the password field's message is not asserted |
+| AC12 | `apps/web/tests/forms.test.tsx` ("submits the values and shows the server error in plain words") |
+| AC13 | `apps/web/tests/lib.test.ts` ("on 401 refreshes once, even for parallel requests…") |
+| AC14 | `apps/web/tests/lib.test.ts` ("a failed refresh signs out…", "…account is disabled ends the session…"), `apps/web/tests/routes.test.tsx` ("a failed token refresh clears the session and opens /login with a message", "…account was disabled opens /login saying so") |
+| AC15 | partly: `apps/web/tests/routes.test.tsx` ("sign out with an expired token goes straight to /login…") checks the tokens are forgotten and the sign-in page opens; the logout request is not asserted |
 
 End to end (login, `/auth/me`, refresh, reuse, JWKS, login through the web origin): `tools/e2e/smoke.sh`.
 `apps/auth/tests/app/postgres/post-auth-login.spec.ts` covers PostgreSQL but is skipped (`describe.skip`) while
@@ -92,7 +92,7 @@ MongoDB is active.
 - [ ] Add test for AC6: two concurrent refreshes with the same token
 - [ ] Add test for AC8: `/auth/me` returns `id` and `roles`
 - [ ] Add test for AC11: the empty form shows the password field's message too
-- [ ] Add test for AC15: the web sign-out
+- [ ] Add test for AC15: the web sign-out sends the logout request
 
 ## Risks and follow-ups
 
@@ -103,6 +103,18 @@ MongoDB is active.
   stays valid. The web app avoids this by refreshing one at a time. Fix: check the family is not revoked after
   inserting the new session, or revoke sessions created later.
 - Tokens in `sessionStorage` are readable by any XSS ([backlog](../../backlog.md)).
-- UI gap: when renewal fails the web app does not open `/login`; the page shows the error and the header
-  keeps its signed-in links until the next navigation.
-- UI gap: a signed-in user can still open `/login` and `/register` (no redirect).
+- Anyone can lock a member out: 5 wrong passwords for their email or username block every sign-in for it
+  for 15 minutes. The counter's `incr` and `expire` are two calls (`login-throttler.ts`), so a crash between
+  them leaves a key with no expiry, locked for good. Fix: a per-IP limit next to the per-identifier one, and
+  one atomic `SET … EX NX` + `INCR` (or a Lua script).
+- The JWKS publishes one key, so a key rotation cannot serve the old and the new key side by side; tokens
+  signed with the old key fail at once. The ephemeral development key reuses the key id `auth-1`, so a
+  service that cached the previous key gets a mismatch after an auth restart. Fix: publish a list of keys
+  (current and previous) and give an ephemeral key a random id.
+- PostgreSQL sessions are never purged (MongoDB has a TTL index; PostgreSQL has no clean-up), and no session
+  has an absolute lifetime: rotating the refresh token keeps a session alive for ever. Fix: a clean-up job
+  for PostgreSQL and a maximum session age from the first sign-in.
+- Express `trust proxy` is not set, so the IP stored with a session is the proxy's (nginx, load balancer),
+  not the member's. Fix: set `trust proxy` to the number of proxies in front.
+- The auth projection pod (`--mode projection`) loads the JWT signing key although it signs nothing. Fix:
+  give the key only to the `app` mode.

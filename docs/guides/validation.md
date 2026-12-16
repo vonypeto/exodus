@@ -21,8 +21,8 @@ flowchart LR
 1. **Plan.** For anything beyond a one-line fix, write the goal, the approach and *how it will be checked*
    before building (the feature's acceptance criteria in `docs/planning/features/`, or the PR body).
 2. **Build test-first.** Write the failing test, watch it fail for the right reason, then make it pass.
-3. **Builder self-check.** `pnpm typecheck`, `pnpm lint`, and the tests of the files you touched. Re-read
-   your own diff once, as a stranger would.
+3. **Builder self-check.** `pnpm typecheck`, `pnpm lint`, `pnpm docs:check`, and the tests of the files you
+   touched (`pnpm test:web` for `apps/web`). Re-read your own diff once, as a stranger would.
 4. **Independent review.** A second reviewer (a person, or the `code-reviewer` sub-agent) gets the diff or
    file list and *what the change must do*, never the builder's conclusions. Findings must be checked in
    the code, not inferred from the diff. Security-sensitive changes (auth, tokens, filters built from user
@@ -46,6 +46,7 @@ Unit tests prove the logic; they do not prove the wiring. Before calling work do
 | Migration | Migration specs apply `up` and `down` on a real mongod / PGlite |
 | Bootstrap, DI, build config | `pnpm nx build @exodus/<svc>` then boot `dist/<svc>/main.js` and call `/health` and one real route (decorator metadata and bundling bugs only show here) |
 | Event flow | Run the stack (`pnpm infra:up`) and follow one event from command to read model and consumer |
+| Screen (`apps/web`) | `pnpm test:web` and `pnpm nx build @exodus/web` pass; then open the page in a browser against running services (`pnpm docker:up`, or the dev services and `pnpm nx dev @exodus/web`) and walk every state with its feature flag on and off, keyboard only, and at 375px wide ([quality bar](../ui/design-system.md#quality-bar)) |
 
 If a proof cannot be run (no Docker, no credentials), the report says so explicitly: "not run end to end".
 

@@ -46,4 +46,17 @@ describe('predefined backoffice admin', () => {
       await teardown();
     }
   });
+
+  test('a password shorter than 12 characters stops startup', async () => {
+    const registerMember = jest.fn();
+    const bootstrap = new AdminBootstrapService(
+      new ConfigService({ data: { ...ADMIN, BOOTSTRAP_ADMIN_PASSWORD: 'short-pass1' } }),
+      { registerMember } as unknown as AccountService
+    );
+
+    await expect(bootstrap.onApplicationBootstrap()).rejects.toThrow(
+      'BOOTSTRAP_ADMIN_PASSWORD must be at least 12 characters'
+    );
+    expect(registerMember).not.toHaveBeenCalled();
+  });
 });

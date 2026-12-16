@@ -6,9 +6,13 @@ tmp
 out-tsc
 
 
+# Local settings and secrets: every .env file except the sample and the dev-only Postgres credentials
 .env
-.env.development
-.env.production
+.env.*
+!.env.sample
+!.env.postgres
+*.pem
+*.key
 .next
 
 # dependencies

@@ -6,4 +6,4 @@ Feature: [spec](../../../planning/features/004-backoffice-account-management/spe
 
 | Artifact | Screen | State shown | Status |
 |---|---|---|---|
-| [accounts.html](accounts.html) | `/backoffice/accounts` | List with every status the UI offers, one row in edit mode, one deleted row, "Load more"; notes for confirm, loading, empty and error | approved: matches the current page |
+| [accounts.html](accounts.html) | `/backoffice/accounts` | Create form with role and password hint, "Created …" message; search box with its hint, status filter, "Deleted …" message; rows with Active, Pending and Deleted, one row in edit mode (with phone), one status confirm row, "Load more"; notes for the delete dialog, loading, empty and error | approved: matches the current page |

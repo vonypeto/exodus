@@ -18,8 +18,9 @@ export class Projection<
 > {
   protected readonly logger = {
     info: debug('arque:info:Projection'),
-    error: debug('arque:error:Projection'),
-    warn: debug('arque:warn:Projection'),
+    // Always on (stderr), with or without `DEBUG`: a failing or retried handler must be visible.
+    error: Object.assign(debug('arque:error:Projection'), { enabled: true }),
+    warn: Object.assign(debug('arque:warn:Projection'), { enabled: true }),
     verbose: debug('arque:verbose:Projection'),
     debug: debug('arque:debug:Projection'),
   };

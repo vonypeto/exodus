@@ -74,7 +74,7 @@ export function arqueMongoOptions(config: ConfigService): ArqueModuleOptions {
     config: {
       mongo: {
         uri,
-        maxPoolSize: config.getNumber('ARQUE_CONFIG_MONGO_MAX_POOL_SIZE', {
+        maxPoolSize: config.getPositiveInteger('ARQUE_CONFIG_MONGO_MAX_POOL_SIZE', {
           optional: true,
         }),
         cacheTTL: streamCacheTTL(config),
@@ -84,7 +84,7 @@ export function arqueMongoOptions(config: ConfigService): ArqueModuleOptions {
       mongo: {
         uri,
         serializers: ArqueStoreSerializers,
-        maxPoolSize: config.getNumber('ARQUE_STORE_MONGO_MAX_POOL_SIZE', {
+        maxPoolSize: config.getPositiveInteger('ARQUE_STORE_MONGO_MAX_POOL_SIZE', {
           optional: true,
         }),
       },
@@ -100,7 +100,7 @@ export function arquePostgresOptions(config: ConfigService): ArqueModuleOptions 
     config: {
       postgres: {
         uri,
-        max: config.getNumber('ARQUE_CONFIG_POSTGRES_POOL_SIZE', {
+        max: config.getPositiveInteger('ARQUE_CONFIG_POSTGRES_POOL_SIZE', {
           optional: true,
         }),
         cacheTTL: streamCacheTTL(config),
@@ -110,7 +110,7 @@ export function arquePostgresOptions(config: ConfigService): ArqueModuleOptions 
       postgresql: {
         uri,
         serializers: ArqueStoreSerializers,
-        max: config.getNumber('ARQUE_STORE_POSTGRES_POOL_SIZE', {
+        max: config.getPositiveInteger('ARQUE_STORE_POSTGRES_POOL_SIZE', {
           optional: true,
         }),
       },

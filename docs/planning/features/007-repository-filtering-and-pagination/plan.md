@@ -90,3 +90,6 @@ read only the matching index range, never the whole collection or table. Check i
 - The MongoDB `maxTimeMS` limit has no test; only the PostgreSQL timeout setting does
   (`packages/postgresql-repository/src/libs/config.spec.ts`).
 - PostgreSQL read replicas are not built (scaling guide, "Horizontal").
+- The PostgreSQL repository returns `undefined` where a column is `null`, while MongoDB returns `null`, so a
+  cleared field (for example a removed phone number) reads differently per driver. Fix: keep `null` and add
+  a contract test for it.

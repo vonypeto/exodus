@@ -33,7 +33,7 @@ export function postgresPoolConfig(
   return {
     connectionString: config.getString(options.uriConfigKey),
     max:
-      config.getNumber(options.poolSizeConfigKey ?? POSTGRES_POOL_SIZE_CONFIG_KEY, {
+      config.getPositiveInteger(options.poolSizeConfigKey ?? POSTGRES_POOL_SIZE_CONFIG_KEY, {
         optional: true,
       }) ?? DEFAULT_POSTGRES_POOL_SIZE,
     // Server-side limit per statement (sent as a session parameter on connect).

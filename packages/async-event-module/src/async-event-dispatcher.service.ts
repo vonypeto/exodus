@@ -24,9 +24,11 @@ export class AsyncEventDispatcherService {
   ) {
     if (opts?.delay) {
       if (!this.queue) {
+        // Ids only: payloads can contain personal data.
         this.options.logger?.error('queue is not configured', {
           context,
-          event,
+          id: event.id.toString(),
+          type: event.type,
           opts,
         });
 

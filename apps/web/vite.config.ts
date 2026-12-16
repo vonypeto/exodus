@@ -33,7 +33,8 @@ export default defineConfig({
   build: { outDir: path.resolve(root, '../../dist/web'), emptyOutDir: true },
   test: {
     environment: 'jsdom',
-    setupFiles: [`${root}/src/test-setup.ts`],
-    include: ['src/**/*.test.{ts,tsx}'],
+    // Tests live outside src, like the services' apps/<service>/tests.
+    setupFiles: [`${root}/tests/setup.ts`],
+    include: ['tests/**/*.test.{ts,tsx}'],
   },
 });

@@ -21,7 +21,7 @@ export function mongooseOptions(
   options: MongoDatabaseModuleOptions
 ): MongooseModuleFactoryOptions {
   const poolSize =
-    config.getNumber(options.poolSizeConfigKey ?? MONGODB_POOL_SIZE_CONFIG_KEY, {
+    config.getPositiveInteger(options.poolSizeConfigKey ?? MONGODB_POOL_SIZE_CONFIG_KEY, {
       optional: true,
     }) ?? DEFAULT_MONGODB_POOL_SIZE;
 

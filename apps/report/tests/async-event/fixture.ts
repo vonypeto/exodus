@@ -12,7 +12,16 @@ export async function setupFixture() {
   const mongo = await startMongoMemoryServer();
   let builder = Test.createTestingModule({ imports: [ReportAsyncEventModule] })
     .overrideProvider(ConfigService)
-    .useValue(new ConfigService({ data: { NODE_ENV: 'test', KAFKA_BROKERS: 'localhost:19092', [ReportConfigKeys.MongoUri]: mongo.uri() } }));
+    .useValue(
+      new ConfigService({
+        data: {
+          NODE_ENV: 'test',
+          KAFKA_BROKERS: 'localhost:19092',
+          REDIS_ENDPOINT: 'localhost:6399',
+          [ReportConfigKeys.MongoUri]: mongo.uri(),
+        },
+      })
+    );
   for (const { type, value } of asyncEventConsumerMocks()) {
     builder = builder.overrideProvider(type).useValue(value);
   }

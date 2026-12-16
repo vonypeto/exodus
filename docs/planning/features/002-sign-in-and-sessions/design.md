@@ -39,7 +39,7 @@ sequenceDiagram
             A-->>M: 403 ACCOUNT_DISABLED
         else valid
             A->>R: clear failures
-            A->>DB: rehash if weaker settings, insert session (family = its id, expires in 7 days)
+            A->>DB: rehash if made with other settings, insert session (family = its id, expires in 7 days)
             A-->>M: 200 TokenPair
         end
     end
@@ -170,8 +170,9 @@ flowchart LR
     B -->|"admin-accounts off"| A
     L -->|"Sign in"| H
     L -->|"Create one"| R["Create an account, /register"]
+    L -->|"already signed in"| H
     P["Any page, signed in"] -->|"Sign out"| L
-    P -->|"session ended, next navigation"| L
+    P -->|"renewal refused: session ended"| L
 ```
 
 **Wireframes:** `/login`, then the header signed in and signed out (links that depend on flags:
@@ -179,10 +180,11 @@ flowchart LR
 
 ```text
 ┌──────────────────────────────────────┐
-│ Sign in                              │
+│ Sign in                         (h1) │
 │ No account? Create one               │
 │                                      │
-│ [ alert: why sign-in failed ]        │
+│ [ alert: why sign-in failed, or      │
+│   "Your session has ended. …" ]      │
 │ Email or username                    │
 │ [                                  ] │
 │ Password                             │
@@ -203,20 +205,26 @@ flowchart LR
 - **Checking:** an empty field shows "Enter your email or username" or "Enter your password" under it; nothing
   is sent.
 - **Loading:** the button reads "Signing in…" and is disabled.
-- **Error:** a refused sign-in (wrong password, disabled account, too many attempts) shows the service's
-  message in the alert.
+- **Error:** a refused sign-in shows a plain sentence in the alert, chosen by the error code (`errorMessage`
+  in `lib/api.ts`): "Wrong email, username or password.", "This account is disabled. Contact an
+  administrator.", "Too many attempts. Wait a few minutes and try again.", or "Could not reach the server.
+  Check your connection and try again." The server's own text is never shown.
 - **Success:** the app opens `/`, which sends members to `/account` and admins to `/backoffice/accounts` (or
   `/account` when `admin-accounts` is off).
-- **Sign out:** "Sign out" calls logout (errors ignored), forgets the tokens and cached data, and opens
-  `/login`; the header then shows "Sign in".
-- **Session expired:** an expired access token is renewed once and the request retried, unseen. If renewal
-  fails, the tokens are forgotten and the page shows the request's error; the header keeps its signed-in
-  links until the next navigation, and a guarded page then sends the user to `/login`.
-- **No access:** none; `/login` is public. A signed-in user can open it too.
+- **Sign out:** "Sign out" calls logout without a token renewal (errors ignored), forgets the tokens, opens
+  `/login` and then drops cached data; the header then shows "Sign in".
+- **Session ended:** an expired access token is renewed once and the request retried, unseen. If the renewal
+  is refused, the tokens and cached data are dropped and the app opens `/login?ended=expired` ("Your session
+  has ended. Sign in again.") or, when the account was disabled, `/login?ended=disabled` ("This account is
+  disabled. Contact an administrator."). If the renewal cannot reach the server or gets a server error or
+  `429`, the session is kept and the page shows that error.
+- **Already signed in:** a signed-in user who opens `/login` or `/register` is sent to `/` (and from there by
+  role).
 
-**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). Both
-fields have labels and `autocomplete` (`username`, `current-password`); field errors are tied to their input
-and focus moves to the first invalid field; "Sign out" is a real button.
+**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). The card
+title is the page's `h1` and the tab reads "Sign in · Exodus". Both fields have labels and `autocomplete`
+(`username`, `current-password`); field errors are tied to their input and focus moves to the first invalid
+field; "Sign out" is a real button.
 
 ## Data model
 

@@ -55,7 +55,7 @@ Per-environment settings added with the web app and the report service:
 | `FEATURE_FLAGS` | `web` (`env`) | Comma separated; on in `development` (`admin-accounts,admin-reports`), off elsewhere until switched on. Limits: [006](../planning/features/006-feature-flags/plan.md#risks-and-follow-ups) |
 | `AUTH_URL`, `ACCOUNT_URL`, `REPORT_URL` | `web` (`env`) | Where nginx forwards `/api/*`; defaults are the in-namespace Services |
 | `REPORT_MONGODB_URI` | `report` (secret) | Plus the usual `EVENT_STORE_MONGODB_URI`, `KAFKA_BROKERS`, `REDIS_ENDPOINT`, `REDLOCK_REDIS_ENDPOINTS` |
-| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD` | `account` (secret) | Optional predefined backoffice admin; created once: changing the password here later has no effect |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD` | `account` (secret) | Optional predefined backoffice admin; created once: changing the password here later has no effect. The password needs at least 12 characters, or `account` does not start |
 
 ## CI/CD
 

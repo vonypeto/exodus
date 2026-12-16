@@ -5,6 +5,7 @@ function configWith(values: Record<string, string>): ConfigService {
   return {
     getString: (key: string) => values[key],
     getNumber: (key: string) => (values[key] === undefined ? undefined : Number(values[key])),
+    getPositiveInteger: (key: string) => (values[key] === undefined ? undefined : Number(values[key])),
   } as unknown as ConfigService;
 }
 

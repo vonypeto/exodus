@@ -46,12 +46,12 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 
 | AC | Test |
 |---|---|
-| AC1 | partly: `apps/web/src/lib/config.test.ts` tests `parseFeatureFlags`; `loadConfig`, which the web app runs when it loads, is not tested |
-| AC2 | partly: `apps/web/src/lib/config.test.ts` tests `parseFeatureFlags`; `loadConfig` is not tested |
+| AC1 | partly: `apps/web/tests/lib.test.ts` ("feature flags: comma-separated, trimmed…") tests `parseFeatureFlags`; `loadConfig`, which the web app runs when it loads, is not tested |
+| AC2 | partly: `apps/web/tests/lib.test.ts` ("feature flags: …unset means none") tests `parseFeatureFlags`; `loadConfig` is not tested |
 | AC3 | not covered (`tools/e2e/smoke.sh` only checks that `/config.json` returns `200`) |
-| AC4 | partly: `apps/web/src/features/backoffice/require-admin.test.ts` (page); the nav link is not covered |
+| AC4 | partly: `apps/web/tests/routes.test.tsx` ("backoffice guard: …admin with the flag allowed"), `apps/web/tests/backoffice.test.tsx` (the page opens with `admin-accounts` on); the nav link is not covered |
 | AC5 | not covered |
-| AC6 | `apps/web/src/features/backoffice/require-admin.test.ts` |
+| AC6 | `apps/web/tests/routes.test.tsx` ("backoffice guard: …member or flag off to /account…") |
 | AC7 | not covered |
 | AC8 | `packages/nestjs-infra/src/libs/config/feature-flags.config.spec.ts` |
 | AC9 | `packages/nestjs-infra/src/libs/config/feature-flags.config.spec.ts` ("unset means off") |

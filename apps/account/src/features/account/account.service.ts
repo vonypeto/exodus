@@ -72,9 +72,7 @@ export class AccountService {
       );
       return { id, ...aggregate.state };
     } catch (error) {
-      // The event may be saved even though publishing it failed: keep the claims of an account that exists.
-      const saved = await this.aggregates.load(id.buffer).then((aggregate) => aggregate.version > 0);
-      if (!saved) await this.release(reservations);
+      await this.releaseUnlessSaved(id, reservations);
       throw error;
     }
   }
@@ -138,6 +136,24 @@ export class AccountService {
       if (error instanceof DuplicateKeyError) throw new IdentityTakenError();
       throw error;
     }
+  }
+
+  /**
+   * After a failed command. The event may be saved even though publishing it failed: keep the claims
+   * of an account that exists. When the store cannot tell, keep them too (releasing could let a second
+   * account take the email of a saved one) and log the account id for cleanup. Never throws.
+   */
+  private async releaseUnlessSaved(account: ObjectId, reservations: Reservation[]) {
+    let saved: boolean;
+    try {
+      saved = (await this.aggregates.load(account.buffer)).version > 0;
+    } catch (error) {
+      this.logger.error(
+        `reservations kept, account state unknown: account=${account.toString()} error=${(error as Error).message}`
+      );
+      return;
+    }
+    if (!saved) await this.release(reservations);
   }
 
   /** Never hides the caller's error; a leftover claim is logged for cleanup. */

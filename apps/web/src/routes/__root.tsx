@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Link, Outlet, useRouter, useRouterState } from '@tanstack/react-router';
+import { NotFound } from '@/components/route-states';
 import { Button } from '@/components/ui/button';
 import { signOut } from '@/features/auth/auth-api';
 import type { RuntimeConfig } from '@/lib/config';
@@ -9,6 +10,7 @@ export type RouterContext = { queryClient: QueryClient; config: RuntimeConfig };
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
+  notFoundComponent: NotFound,
 });
 
 function RootLayout() {
@@ -21,14 +23,15 @@ function RootLayout() {
 
   async function logout() {
     await signOut();
-    router.options.context.queryClient.clear();
+    // Leave the page first, so its queries are not refetched without a session, then drop cached data.
     await router.navigate({ to: '/login' });
+    router.options.context.queryClient.clear();
   }
 
   return (
     <div className="min-h-screen">
       <header className="border-b bg-background">
-        <nav className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 text-sm">
+        <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
           <Link to="/" className="font-semibold">
             Exodus
           </Link>

@@ -139,9 +139,11 @@ export class AsyncEventModule
       event = joser.deserialize(JSON.parse(message.value.toString('utf8')));
     } catch (error) {
       // A malformed message can never succeed: skip it instead of blocking the partition.
+      // Ids only: the value, and a JSON parse error message that quotes it, can hold personal data.
       this.logger.error('failed to deserialize async event', {
-        error,
-        value: message.value.toString('utf8'),
+        error: error instanceof Error ? error.name : typeof error,
+        id: id && ObjectId.from(id).toString(),
+        type,
       });
 
       return;
@@ -165,7 +167,8 @@ export class AsyncEventModule
             'error occurred in onAsyncEventReceived hook',
             {
               error,
-              event,
+              id: event.id.toString(),
+              type: event.type,
               context: this.options.context,
               stack: error instanceof Error ? error.stack : undefined,
             }
@@ -213,7 +216,8 @@ export class AsyncEventModule
             'error occurred in onAsyncEventProcessed hook',
             {
               error,
-              event,
+              id: event.id.toString(),
+              type: event.type,
               context: this.options.context,
               stack: error?.stack,
             }

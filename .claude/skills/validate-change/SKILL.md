@@ -12,7 +12,9 @@ Full rules: `docs/guides/validation.md`. Never report success from assumption.
 ```bash
 pnpm typecheck
 pnpm lint
+pnpm docs:check                                 # links, feature folders, AC → test paths
 TEST_RETRIES=0 pnpm test <touched spec files>   # only what you touched while iterating
+pnpm test:web                                   # when apps/web changed (Jest skips it)
 ```
 
 Re-read your own diff (`git diff`) once. Every new behaviour has a test that failed before the change.
@@ -43,8 +45,8 @@ Pick the proofs that match the change (table in `docs/guides/validation.md`):
   temporary copy of the skipped spec, run with `NODE_OPTIONS=--experimental-vm-modules`, delete the copy),
 - bootstrap/DI/build changes: `pnpm nx build @exodus/<svc>`, boot `dist/<svc>/main.js`, call `/health` and a
   real route,
-- web changes: `pnpm nx test @exodus/web` (not part of `pnpm test`), `pnpm nx build @exodus/web`, then the page in
-  a browser against running services, with its feature flag on and off,
+- web changes: `pnpm test:web` (not part of `pnpm test`), `pnpm nx build @exodus/web`, then the page in a
+  browser against running services, with its feature flag on and off, keyboard only and at 375px wide,
 - cross-service flows, Docker/Helm changes: `pnpm docker:up` (or `pnpm deploy:k8s:test <svc>`) then `pnpm test:e2e`
   (with `ADMIN_PASSWORD`, `REPORT_URL`, `WEB_URL` for the backoffice checks),
 - docs: Mermaid diagrams still render.
@@ -66,4 +68,4 @@ Unverified:  <what was not run and why>
   Postgres until the PGlite copy has run.
 - Decorator metadata and bundling bugs pass every unit test and show only when the built bundle boots
   (troubleshooting: Rollup and DI rows).
-- `pnpm test` does not run the web tests; run `pnpm nx test @exodus/web` for any `apps/web` change.
+- `pnpm test` does not run the web tests; run `pnpm test:web` for any `apps/web` change.

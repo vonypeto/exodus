@@ -27,8 +27,9 @@ export type KafkaStreamAdapterOptions = Partial<Options>;
 export class KafkaStreamAdapter implements StreamAdapter {
   private readonly logger = {
     info: debug('arque:info:KafkaStreamAdapter'),
-    error: debug('arque:error:KafkaStreamAdapter'),
-    warn: debug('arque:warn:KafkaStreamAdapter'),
+    // Always on (stderr), with or without `DEBUG`: handler retries and producer errors must be visible.
+    error: Object.assign(debug('arque:error:KafkaStreamAdapter'), { enabled: true }),
+    warn: Object.assign(debug('arque:warn:KafkaStreamAdapter'), { enabled: true }),
     verbose: debug('arque:verbose:KafkaStreamAdapter'),
     debug: debug('arque:debug:KafkaStreamAdapter'),
   };

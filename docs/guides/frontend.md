@@ -35,13 +35,22 @@ apps/web/
   nginx/default.conf.template   production server: /api/* forwarding, /config.json, caching
   helm/                         chart (one Deployment, ConfigMap env, optional Ingress)
   src/
-    main.tsx                    loads /config.json, creates the router and QueryClient
+    main.tsx                    loads /config.json, creates the QueryClient and the router
+    router.tsx                  createAppRouter: pending and error screens, focus after navigation,
+                                session end → /login?ended=…
     routes/                     one file per route (login, register, account, backoffice.accounts, backoffice.reports);
                                 the account and backoffice.* routes make their own API calls
-    features/auth/              sign-in and register forms, auth-api.ts (auth API calls)
+    features/auth/              sign-in and register forms, auth-api.ts (auth API calls),
+                                require-guest.ts (signed-in users leave /login and /register)
     features/backoffice/        account-form.tsx (create form), require-admin.ts (route guard)
-    components/ui/              shadcn/ui components; components/form-field.tsx
-    lib/                        api.ts (fetch + refresh), session.ts (tokens), config.ts (flags), types.ts
+    components/ui/              shadcn/ui components (button, input, select, label, card, badge, alert, table)
+    components/                 form-field.tsx, page-title.tsx (h1 + tab title), live-status.tsx (announced
+                                status text), route-states.tsx (not found, error, pending)
+    lib/                        api.ts (fetch, refresh, errorMessage), session.ts (tokens), config.ts (flags),
+                                labels.ts (status, action and field labels), profile.ts (profile update body),
+                                types.ts
+  tests/                        Vitest: lib, styles, routes, account, forms, backoffice (*.test.ts(x));
+                                setup.ts; helpers/render-app.tsx (renderApp, signInAs, mockApi)
 ```
 
 Every route, who can open it and where others are sent: [navigation map](../ui/design-system.md#navigation-map).
@@ -52,7 +61,7 @@ Backoffice routes call `requireAdmin(context, flag)` (`src/features/backoffice/r
 | Command | What |
 |---|---|
 | `pnpm nx dev @exodus/web` | Vite dev server, http://localhost:3000, proxies `/api/auth` → `:3002`, `/api/account` → `:3001`, `/api/report` → `:3003` (override with `AUTH_URL`, `ACCOUNT_URL`, `REPORT_URL`) |
-| `pnpm nx test @exodus/web` (or `pnpm test:web`) | Vitest; not part of `pnpm test` (Jest ignores `apps/web`) |
+| `pnpm test:web` (`pnpm nx test @exodus/web`) | Vitest over `apps/web/tests`; not part of `pnpm test` (Jest ignores `apps/web`) |
 | `pnpm typecheck` | includes `apps/web/tsconfig.json` |
 | `pnpm nx build @exodus/web` | static files in `dist/web` |
 | `pnpm nx docker:build @exodus/web` | nginx image `exodus/web:latest` (Dockerfile target `web`) |
@@ -70,7 +79,7 @@ Add these when a screen needs them, not before:
 |---|---|
 | Confirm a destructive action, modal forms | `dialog` (or `alert-dialog`) |
 | Row actions, user menu | `dropdown-menu` |
-| Status pickers (instead of a native `<select>`) | `select` |
+| A searchable or custom-styled picker (the native `Select` in `ui/select.tsx` covers plain lists) | `select` or `combobox` |
 | Success/error feedback after a mutation | `sonner` (toast) |
 | Several views on one page | `tabs` |
 | Loading placeholders | `skeleton` |
@@ -82,10 +91,11 @@ the `@/lib/utils` `cn()` import, or add a `components.json` first if you want th
 ## Best practices
 
 - **Server state lives only in TanStack Query.** Query keys name the resource and its parameters
-  (`['accounts', status]`, `['reports', 'summary', days]`). After an update or delete, put the server's
-  response into the cache (`setQueryData` / `setQueriesData`), because the lists are projections and a refetch
-  may still return the old row; invalidate the key prefix only after a create (`['accounts']`). No copies of
-  server data in `useState` or a global store.
+  (`['accounts', status, email]`, `['reports', 'summary', days]`). After a change, put the server's response
+  into the cache (`setQueryData` / `setQueriesData`), because the lists are projections and a refetch may
+  still return the old row; a create puts the new account first in the loaded lists it matches. Invalidate
+  the key prefix (`['accounts']`) only when the cache is known to be wrong (a `410` for an account deleted
+  elsewhere). No copies of server data in `useState` or a global store.
 - **Forms**: react-hook-form + a zod schema that mirrors the backend DTO (comment which one, e.g.
   `// Mirrors CreateMemberDto`). The services still validate; the schema is for fast feedback.
 - **Route guards in `beforeLoad`** (redirect before rendering). Token claims decide only what the UI shows;
@@ -99,10 +109,14 @@ the `@/lib/utils` `cn()` import, or add a `components.json` first if you want th
 - **UI and accessibility**: follow the [design system](../ui/design-system.md) ([patterns](../ui/design-system.md#patterns),
   [accessibility](../ui/design-system.md#accessibility)) and pass its quality bar.
 - **No secrets in the bundle.** Everything in `dist/web` is public.
+- **Errors in plain words.** Show `errorMessage(error)` (`src/lib/api.ts`), never `error.message`: it maps
+  error codes and statuses to sentences. Add a code there when a new one reaches the UI.
+- **Labels, not values.** Show statuses, audit actions and field names through `src/lib/labels.ts`.
 - **Token storage trade-off.** Tokens are in `sessionStorage` (`src/lib/session.ts`): they survive a reload, not
   a closed tab, and any XSS can read them. `src/lib/api.ts` refreshes once on a `401` (single flight, because
-  reusing a refresh token revokes the session). For higher assurance, add a backend-for-frontend that keeps the
-  refresh token in an `httpOnly` cookie.
+  reusing a refresh token revokes the session). A refused refresh ends the session (`onSessionEnded`, reason
+  `expired` or `disabled`); a network failure, server error or `429` keeps it. For higher assurance, add a
+  backend-for-frontend that keeps the refresh token in an `httpOnly` cookie.
 
 ## Feature flags
 

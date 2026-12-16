@@ -15,12 +15,21 @@ nvm use && corepack enable && pnpm install
 cp .env.sample .env        # every key is documented there; dev commands load it with --env-file
 ```
 
+A key set to an empty or blank value (`KEY=`) counts as unset: a required key then stops the service at start
+(`missing config: key=…`), and a number key that is not a valid number (token lifetimes, pool sizes and
+`ASYNC_EVENT_CONCURRENCY` must be whole numbers above 0) stops it with `invalid config: key=…`. `REDIS_ENDPOINT`
+is required wherever async events are used. Git ignores `.env` and every `.env.*` except `.env.sample` and
+`.env.postgres`; Docker builds leave out every `.env*` except `.env.sample`; both leave out `*.pem` and `*.key`.
+So local secrets and keys stay out of commits and images.
+
 The auth service generates a temporary signing key when `AUTH_JWT_PRIVATE_KEY` is empty, so tokens die on
 restart. To keep them, put a key in `.env`:
 
 ```bash
 openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt
 ```
+
+If you save it to a file first, name it `*.pem` or `*.key` so git ignores it.
 
 ## 2. Develop (hot reload)
 
@@ -58,7 +67,8 @@ env var (e.g. `MONGODB_PORT=27019 pnpm infra:up`). Adminer: `docker compose --pr
 
 The account service creates a predefined admin on startup when `BOOTSTRAP_ADMIN_EMAIL`,
 `BOOTSTRAP_ADMIN_USERNAME` and `BOOTSTRAP_ADMIN_PASSWORD` are all set (defaults in `.env.sample`:
-`admin@exodus.local` / `admin`; the password is empty, so set one in `.env`). It goes through normal registration,
+`admin@exodus.local` / `admin`; the password is empty, so set one of at least 12 characters in `.env`, or
+`account` does not start). It goes through normal registration,
 does nothing if the account already exists, and never changes its password. Once auth's projection has run, sign
 in at http://localhost:3000/login as `admin` with that password: you land on `/backoffice/accounts`.
 
@@ -74,7 +84,7 @@ The same images as Kubernetes, built from the root `Dockerfile`, with health che
 | `pnpm docker:up:report` | report app + projection + async-event (+ infrastructure, migrations); needs auth and account for data |
 | `pnpm docker:down` | stops everything |
 
-Compose reads `BOOTSTRAP_ADMIN_PASSWORD` (empty = no admin) and `FEATURE_FLAGS` (default
+Compose reads `BOOTSTRAP_ADMIN_PASSWORD` (empty = no admin; at least 12 characters otherwise) and `FEATURE_FLAGS` (default
 `admin-accounts,admin-reports`) from `.env`.
 
 Logs: `docker compose logs -f <service>` (e.g. `auth-projection`); status: `docker compose ps`.
@@ -98,7 +108,7 @@ Each image build adds about 1 GB of Docker build cache. On a shared or small mac
 |---|---|---|
 | `pnpm typecheck` / `pnpm lint` | types, lint | nothing |
 | `pnpm test` | unit + integration (real Nest apps on an in-memory MongoDB replica set) | nothing (first run downloads `mongod`, ~80 MB) |
-| `pnpm nx test @exodus/web` | web app (Vitest + Testing Library) | nothing |
+| `pnpm test:web` | web app (Vitest + Testing Library, `apps/web/tests`) | nothing |
 | `TEST_RETRIES=0 pnpm test` | same, retries off: use it to validate a change | nothing |
 | `pnpm test:postgres` | PostgreSQL suites (PGlite), after uncommenting the fixtures | nothing |
 | `pnpm test:e2e` | end-to-end smoke test against running services | services from step 2 or 3 |

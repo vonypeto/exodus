@@ -1,5 +1,5 @@
 import { Connection, createConnection } from 'mongoose';
-import { Pool } from 'pg';
+import { Client } from 'pg';
 import { MigrationStore } from './types';
 
 const LOCK_ID = '__lock__';
@@ -51,23 +51,27 @@ export class MongoMigrationStore implements MigrationStore {
   }
 }
 
-/** `_migrations` table + advisory lock. */
+/**
+ * `_migrations` table + advisory lock. One dedicated connection for the whole run: the advisory
+ * lock is held by the session, so a pool could close it while idle or unlock on another session.
+ */
 export class PostgresMigrationStore implements MigrationStore {
-  private constructor(private readonly pool: Pool) {}
+  private constructor(private readonly client: Client) {}
 
   static async connect(uri: string) {
-    const pool = new Pool({ connectionString: uri, max: 1 });
-    await pool.query(
+    const client = new Client({ connectionString: uri });
+    await client.connect();
+    await client.query(
       `CREATE TABLE IF NOT EXISTS _migrations (
          name text PRIMARY KEY,
          applied_at timestamptz NOT NULL DEFAULT now()
        )`
     );
-    return new PostgresMigrationStore(pool);
+    return new PostgresMigrationStore(client);
   }
 
   async lock() {
-    const { rows } = await this.pool.query<{ locked: boolean }>(
+    const { rows } = await this.client.query<{ locked: boolean }>(
       'SELECT pg_try_advisory_lock($1) AS locked',
       [PG_ADVISORY_LOCK_KEY]
     );
@@ -75,25 +79,25 @@ export class PostgresMigrationStore implements MigrationStore {
   }
 
   async unlock() {
-    await this.pool.query('SELECT pg_advisory_unlock($1)', [PG_ADVISORY_LOCK_KEY]);
+    await this.client.query('SELECT pg_advisory_unlock($1)', [PG_ADVISORY_LOCK_KEY]);
   }
 
   async applied() {
-    const { rows } = await this.pool.query<{ name: string }>(
+    const { rows } = await this.client.query<{ name: string }>(
       'SELECT name FROM _migrations ORDER BY name'
     );
     return rows.map((row) => row.name);
   }
 
   async markApplied(name: string) {
-    await this.pool.query('INSERT INTO _migrations (name) VALUES ($1)', [name]);
+    await this.client.query('INSERT INTO _migrations (name) VALUES ($1)', [name]);
   }
 
   async markReverted(name: string) {
-    await this.pool.query('DELETE FROM _migrations WHERE name = $1', [name]);
+    await this.client.query('DELETE FROM _migrations WHERE name = $1', [name]);
   }
 
   async close() {
-    await this.pool.end();
+    await this.client.end();
   }
 }

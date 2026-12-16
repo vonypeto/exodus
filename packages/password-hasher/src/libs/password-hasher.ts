@@ -37,10 +37,15 @@ export class PasswordHasher {
     return key.length === parsed.key.length && timingSafeEqual(key, parsed.key);
   }
 
-  /** True when the stored hash uses weaker parameters than the current ones. */
+  /**
+   * True when the stored hash uses other parameters than the current ones: weaker ones, or older
+   * ones that cost more memory per verification (N=2^17 hashes from before the 32 MiB setting).
+   */
   needsRehash(encoded: string): boolean {
     const parsed = parse(encoded);
-    return !parsed || parsed.params.N < this.params.N;
+    if (!parsed) return true;
+    const { N, r, p } = this.params;
+    return parsed.params.N !== N || parsed.params.r !== r || parsed.params.p !== p;
   }
 
   /** Spends the same time as a real verification (prevents user enumeration by timing). */

@@ -53,7 +53,7 @@ export async function tokenServiceOptionsFromConfig(
     issuer: config.getString(TokenConfigKeys.Issuer) as string,
     audience: config.getString(TokenConfigKeys.Audience) as string,
     accessTokenTtlSeconds:
-      config.getNumber(TokenConfigKeys.AccessTokenTtlSeconds, { optional: true }) ??
+      config.getPositiveInteger(TokenConfigKeys.AccessTokenTtlSeconds, { optional: true }) ??
       DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
   };
 }

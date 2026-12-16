@@ -68,9 +68,9 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 | AC9 | `apps/auth/tests/account-projection/account-projection.spec.ts` |
 | AC10 | not covered |
 | AC11 | `apps/account/tests/account-projection/account-projection.spec.ts` |
-| AC12 | not covered |
+| AC12 | partly: `apps/web/tests/account.test.tsx` ("status label, phone number with its format shown up front…") saves the form and checks "Saved" and the sent values; changing the name itself is not exercised |
 | AC13 | not covered |
-| AC14 | not covered (`tools/e2e/smoke.sh` has no status step) |
+| AC14 | `apps/web/tests/backoffice.test.tsx` ("a status change asks first and sends the reason only when given") |
 
 ## Tasks
 
@@ -86,7 +86,6 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 - [ ] Add test for AC10: a status change dispatches `AuditLogged` with the admin, status and reason
 - [ ] Add test for AC12: the web account page saves the name and shows "Saved"
 - [ ] Add test for AC13: the web account page sends a signed-out visitor to sign in
-- [ ] Add test for AC14: the backoffice status control updates the row
 
 ## Risks and follow-ups
 
@@ -97,10 +96,3 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 - `PENDING` neither blocks nor restores sign-in: an account moved from suspended to pending stays blocked, one
   moved from active to pending can still sign in. Decide whether pending blocks sign-in.
 - Admins can suspend themselves or the last admin ([backlog](../../backlog.md)).
-- UI gap: `/account` has no phone number field, although the API accepts one.
-- UI gap: `/account` has no loading or error view of its own (the router's defaults show).
-- UI gap: "Saved" on `/account` is not announced to screen readers (no live region).
-- UI gap: the backoffice status control sends no reason, so status changes from the web are audited
-  without one.
-- UI gap: a status change, suspend included, applies as soon as the select changes, with no confirmation or
-  undo; a slip blocks the member's sign-in.

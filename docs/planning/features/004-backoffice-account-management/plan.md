@@ -47,11 +47,12 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 | What fails | What happens | Why that is acceptable / how it recovers |
 |---|---|---|
 | Predefined admin's email or username taken | Logged, startup continues (AC2) | Normal on every restart after the first |
+| `BOOTSTRAP_ADMIN_PASSWORD` shorter than 12 characters | Startup fails with `BOOTSTRAP_ADMIN_PASSWORD must be at least 12 characters` | Same rule as registration; a weak admin password is worse than no start |
 | Other error creating the predefined admin (event store down) | Startup fails | The pod restarts; a half-working service without its admin is worse |
 | `AuditLogged` dispatch fails | Warning logged with event id, action and target; the change stands (AC13) | Best effort by design; complete audit needs an outbox ([012](../012-reliable-async-events/spec.md)) |
-| Read model lags behind a change | The page shows the row from the response; a reload may briefly show the old row | Eventually consistent read model ([ADR 0002](../../../adr/0002-event-sourcing-with-arque.md)) |
-| Admin acts on a deleted account | `410 ACCOUNT_DELETED`; the page disables those controls | Deleted is final ([003](../003-account-profile-and-status/spec.md) AC3) |
-| Any request fails | The page shows the error message above the table | The admin retries |
+| Read model lags behind a change | The page shows the row from the response, and a new account is put first in the loaded lists it matches; a reload may briefly show the old list | Eventually consistent read model ([ADR 0002](../../../adr/0002-event-sourcing-with-arque.md)) |
+| Admin acts on an account deleted elsewhere | `410 ACCOUNT_DELETED`; the page says "This account has been deleted.", closes that row, moves focus to "All accounts" and reloads the list, which shows the row as deleted with its controls disabled | Deleted is final ([003](../003-account-profile-and-status/spec.md) AC3) |
+| Any request fails | A plain message: by the create form for a create, above the table for the rest (with "Try again" when the first load failed); the next row action clears an old row error | The admin retries |
 
 ## Acceptance criteria → tests
 
@@ -70,9 +71,9 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 | AC11 | `apps/account/tests/app/patch-delete-accounts-id.spec.ts` |
 | AC12 | `apps/account/tests/app/patch-delete-accounts-id.spec.ts` (edit, delete); end to end: `tools/e2e/smoke.sh` |
 | AC13 | partly: `apps/account/tests/app/patch-delete-accounts-id.spec.ts` checks the `200`; that the reply shows the account as deleted is not asserted |
-| AC14 | `apps/web/src/features/backoffice/require-admin.test.ts` ("a member: redirects to /account") |
+| AC14 | `apps/web/tests/routes.test.tsx` ("backoffice guard: visitor to /login; member or flag off to /account…") |
 | AC15 | `apps/account/tests/app/get-accounts.spec.ts`, `apps/account/tests/app/post-accounts.spec.ts`, `apps/account/tests/app/patch-accounts-status.spec.ts`, `apps/account/tests/app/patch-delete-accounts-id.spec.ts` (`403`) |
-| AC16 | `apps/web/src/features/backoffice/require-admin.test.ts` ("signed out: redirects to /login") |
+| AC16 | `apps/web/tests/routes.test.tsx` ("backoffice guard: visitor to /login; member or flag off to /account…") |
 
 ## Tasks
 
@@ -80,7 +81,8 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 - [x] Deleting a deleted account returns `changed: false` and is not audited
 - [x] `AuditLogged` dispatch, logged on failure
 - [x] Predefined admin at startup from `BOOTSTRAP_ADMIN_*`
-- [x] Accounts page: status filter, "Load more", create form, inline edit, status select, delete with confirmation
+- [x] Accounts page: email search, status filter, "Load more", create form with role, inline edit with phone,
+  status change with a confirm row and reason, delete with confirmation
 - [x] Guard and nav link behind `admin-accounts`
 - [x] Integration tests for bootstrap, list, edit, delete
 - [ ] Add test for AC1: the predefined admin is `ACTIVE` with the configured email
@@ -94,18 +96,13 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 
 ## Risks and follow-ups
 
-- `BOOTSTRAP_ADMIN_*` values skip the registration input rules; the predefined admin's creation is not audited
-  and its password is never rotated. Fix: validate the values with the registration rules at startup and
-  refuse to start; rotate through a normal admin password reset; audit the creation from the service.
+- The `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_USERNAME` values skip the registration input rules (only
+  the password is checked: at least 12 characters, or the service does not start); the predefined admin's
+  creation is not audited and its password is never rotated. Fix: check the email and username with the
+  registration rules at startup too; rotate through a normal admin password reset; audit the creation from
+  the service.
 - An admin can suspend or delete themselves or the last admin ([backlog](../../backlog.md)).
 - The email filter scans the read model; fine for admin use, not for large public search
   ([repository filtering guide](../../../guides/repository-filtering-and-scaling.md)).
-- UI gap: the accounts page has no email search and no phone number in the inline edit; both exist only in
-  the admin API.
-- UI gap: creating an account shows no success message, and a create error shows in the table's alert, not
-  by the form.
-- UI gap: after "Edit", "Save" or "Cancel" the pressed button disappears and focus is not moved.
-- UI gap: the edit row does not save on Enter or cancel on Escape, Save has no pending label, and its inputs
-  have no `maxLength`; make it a form with the profile form's rules.
-- UI gap: the "New account" form has no `noValidate` (the browser checks the email first), zod's default
-  email message and other username wording than `/register` (`features/backoffice/account-form.tsx`).
+- UI gap: Delete has no pending label; while one delete runs, every row's Delete is disabled, and while one
+  status change runs, every status control is.

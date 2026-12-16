@@ -18,7 +18,7 @@ fixture), provider mocks for Kafka, Redis and the JWKS, and real ES256 test toke
 | Fixtures | `apps/auth/tests/app/fixture.ts`, `apps/account/tests/{app,async-event}/fixture.ts`, `apps/report/tests/{app,async-event}/fixture.ts` | new |
 | Generators | `apps/*/tests/helpers/generate-*.ts` | new |
 | Jest config (`maxConcurrency: 1`, ESM transforms) | `jest.config.js` | changed |
-| Web tests (Vitest) | `apps/web/src/**/*.test.{ts,tsx}`, `apps/web/vite.config.ts` | new |
+| Web tests (Vitest) | `apps/web/tests/*.test.{ts,tsx}`, `apps/web/tests/setup.ts`, `apps/web/tests/helpers/render-app.tsx`, `apps/web/vite.config.ts` | new |
 
 ## Data and events
 
@@ -46,12 +46,12 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 | AC3 | partly: `apps/account/tests/app/post-accounts-register.spec.ts` asserts the `AccountCreated` dispatch; no test checks that only the broker, cache and key-set connections are replaced |
 | AC4 | partly: the HTTP specs in the table below; gaps listed under it |
 | AC5 | partly: the projection and async-event specs below; `AccountCreated` redelivery not tested |
-| AC6 | `apps/web/src/features/auth/login-form.test.tsx` |
-| AC7 | `apps/web/src/features/backoffice/require-admin.test.ts` |
-| AC8 | `apps/web/src/lib/api.test.ts` |
-| AC9 | `apps/web/src/lib/api.test.ts` |
+| AC6 | `apps/web/tests/forms.test.tsx` ("shows field errors and does not submit when empty") |
+| AC7 | `apps/web/tests/routes.test.tsx` ("backoffice guard: visitor to /login; member or flag off to /account…") |
+| AC8 | `apps/web/tests/lib.test.ts` ("on 401 refreshes once, even for parallel requests…") |
+| AC9 | `apps/web/tests/lib.test.ts` ("a failed refresh signs out…") |
 
-**Coverage today** (spec files under `apps/*/tests/`):
+**Coverage today** (test files under `apps/*/tests/`):
 
 | Service / entry app | Spec files |
 |---|---|
@@ -64,15 +64,15 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 | report `async-event` | `audit-logged` (stored once on redelivery) |
 | report `account-projection` | `account-projection` (created, status changed) — calls handlers directly, no module |
 | migration | `mongo-migrations`; `postgres-migrations` (`describe.skip`) |
-| web | `login-form`, `require-admin`, `api`, `config` |
+| web (`apps/web/tests/`, Vitest) | `lib` (API client, error messages, labels, flags), `styles` (token contrast), `routes` (shell, guards, session end), `account`, `forms` (sign in, register, create form), `backoffice` (accounts and reports pages) |
 
 **Still missing:**
 
 - HTTP: `PATCH /accounts/me`, `GET /accounts/:id`, `GET /health` on account and report.
 - Consumers: a redelivered `AccountCreated` (account `async-event`).
 - Projections: account and report handlers are not tested through their real projection module.
-- Web: `register-form`, `account-form`, and the `account`, `backoffice.accounts`, `backoffice.reports`
-  routes.
+- Web: a registration that signs in and lands on `/account`, the sign-out request, the nav links per flag,
+  `loadConfig`, and "Load more" on both backoffice pages.
 - PostgreSQL twins exist only for auth login and migrations, both skipped.
 
 ## Tasks
@@ -82,10 +82,10 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
   report `app`, `async-event`)
 - [x] Specs listed in "Coverage today"
 - [x] Web test runner and first tests
+- [x] Web tests for the register form, account page and backoffice pages
 - [ ] Specs for `PATCH /accounts/me`, `GET /accounts/:id`, account and report `GET /health`
 - [ ] `AccountCreated` redelivery spec
 - [ ] Decide on projection-module fixtures for account and report (spec open question)
-- [ ] Web tests for the register form, account page and backoffice pages
 - [ ] Report fixtures accept `opts.mocks` like the others
 - [ ] Add test for AC2: two concurrent tests with the same data see only their own
 - [ ] Add test for AC3: a fixture replaces only the broker, cache and key-set providers

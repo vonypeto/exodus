@@ -103,8 +103,8 @@ just on the account record: the member must lose the ability to sign in and to s
 ### AC14 — An admin changes a status on the backoffice accounts page
 
 - **Given** an admin on the backoffice accounts page and an active member in the list
-- **When** the admin picks "suspended" in that member's status control
-- **Then** the row shows "suspended" at once, without reloading the list
+- **When** the admin picks "Suspended" in that member's status control and confirms the change
+- **Then** the row shows "Suspended" at once, without reloading the list
 
 ## Requirements
 

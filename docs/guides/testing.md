@@ -1,7 +1,8 @@
 # Testing
 
 ```bash
-pnpm test                                   # everything (no Docker needed)
+pnpm test                                   # every service and package (no Docker needed); not apps/web
+pnpm test:web                               # the web app (Vitest), apps/web/tests
 pnpm test apps/auth                         # one project
 pnpm test path/to/file.spec.ts              # one file
 TEST_LOGS=1 pnpm test path/to/file.spec.ts  # show application logs (e.g. the cause of a 500)
@@ -21,6 +22,7 @@ On a small machine add `--maxWorkers=2` (each integration test boots a Nest app)
 | Integration | `apps/<svc>/tests/<entry-app>/` | real entry module + in-memory MongoDB |
 | Migrations | `apps/migration/tests/` | real mongod / PGlite |
 | Infrastructure | `packages/async-event-module/tests` | Kafka + Redis via Docker (opt-in) |
+| Web | `apps/web/tests/*.test.ts(x)` (`pnpm test:web`) | Vitest + Testing Library in jsdom; `helpers/render-app.tsx` renders the whole app with real routes and guards (`renderApp`, `signInAs`) and stubs `fetch` (`mockApi`, `callsTo`) |
 
 ## Integration tests
 

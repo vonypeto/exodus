@@ -7,7 +7,8 @@ export type Account = {
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'PENDING' | 'DELETED';
   firstName?: string;
   lastName?: string;
-  phoneNumber?: string;
+  /** `null` once cleared. */
+  phoneNumber?: string | null;
   createdAt: string;
 };
 
@@ -22,7 +23,8 @@ export type AuditEntry = {
   actor: string | null;
   action: 'account.created' | 'account.updated' | 'account.status-changed' | 'account.deleted';
   target: string;
-  changes: Record<string, unknown>;
+  /** Missing when nothing changed: MongoDB drops the empty object (deletions come back without it). */
+  changes?: Record<string, unknown>;
   at: string;
 };
 

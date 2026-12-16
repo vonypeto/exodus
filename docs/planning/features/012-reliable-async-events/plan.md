@@ -69,3 +69,6 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 - Redis deduplication expires after its TTL; a redelivery after that is handled again unless the handler is
   idempotent on its own (the audit log is).
 - Outbox volume needs cleanup of sent records.
+- A delayed `dispatch` when no delay queue is configured only logs the event id and type; the event is never
+  sent, and a delayed job that fails is dropped. Fix: refuse a delayed dispatch without a queue, and retry
+  or park failed delayed jobs.

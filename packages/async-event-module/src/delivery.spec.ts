@@ -3,6 +3,7 @@ import { ObjectId } from '@exodus/object-id';
 import type { DiscoveryService } from '@nestjs/core';
 import type { Cluster } from 'ioredis';
 import type { Consumer, KafkaMessage, Producer } from 'kafkajs';
+import { AsyncEventDispatcherService } from './async-event-dispatcher.service';
 import { AsyncEventModule } from './async-event.module';
 import { dispatch } from './dispatch';
 import type { AsyncEventModuleOptions } from './libs/config';
@@ -37,7 +38,10 @@ function fakeRedis() {
 }
 
 /** The consumer module with one handler registered, without Kafka. */
-function setupConsumer(handler: (event: AsyncEvent) => Promise<void>) {
+function setupConsumer(
+  handler: (event: AsyncEvent) => Promise<void>,
+  options: Partial<AsyncEventModuleOptions> = {}
+) {
   const redis = fakeRedis();
   const handlers = new Map([
     ['SomethingHappened', { handler, opts: { deduplication: { ttl: DEDUPLICATION_TTL_MS } } }],
@@ -45,11 +49,22 @@ function setupConsumer(handler: (event: AsyncEvent) => Promise<void>) {
   const consumerModule = new AsyncEventModule(
     {} as DiscoveryService,
     handlers,
-    { context: 'test', kafka: { brokers: [] } } as unknown as AsyncEventModuleOptions,
+    { context: 'test', kafka: { brokers: [] }, ...options } as unknown as AsyncEventModuleOptions,
     {} as Consumer,
     redis as unknown as Cluster
   );
   return { consumerModule, redis };
+}
+
+/** A logger whose calls can be inspected (Nest `Logger` shape). */
+function fakeLogger() {
+  return { error: jest.fn(), warn: jest.fn(), log: jest.fn(), verbose: jest.fn() };
+}
+
+const PERSONAL_EMAIL = 'ada@example.com';
+
+function eventWithPersonalData(): AsyncEvent {
+  return { ...generateEvent(), payload: { email: PERSONAL_EMAIL } };
 }
 
 describe('dispatch', () => {
@@ -111,5 +126,61 @@ describe('AsyncEventModule.handleMessage (at-least-once)', () => {
 
     await expect(consumerModule.handleMessage(message, noop)).resolves.toBeUndefined();
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe('AsyncEventModule logging (no payloads: they can hold personal data)', () => {
+  test('a malformed message logs its id and type, not its value', async () => {
+    const { consumerModule } = setupConsumer(jest.fn());
+    const logger = fakeLogger();
+    Object.assign(consumerModule, { logger });
+    const event = eventWithPersonalData();
+    const message = { ...toMessage(event), value: Buffer.from(`not json ${PERSONAL_EMAIL}`) };
+
+    await consumerModule.handleMessage(message, noop);
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'failed to deserialize async event',
+      expect.objectContaining({ id: event.id.toString(), type: event.type })
+    );
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain(PERSONAL_EMAIL);
+  });
+
+  test.each(['onAsyncEventReceived', 'onAsyncEventProcessed'])(
+    'a failing %s hook logs the event id and type only',
+    async (hook) => {
+      const logger = fakeLogger();
+      const { consumerModule } = setupConsumer(jest.fn().mockResolvedValue(undefined), {
+        logger: logger as never,
+        [hook]: jest.fn().mockRejectedValue(new Error('hook failed')),
+      });
+      const event = eventWithPersonalData();
+
+      await consumerModule.handleMessage(toMessage(event), noop);
+
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining(hook),
+        expect.objectContaining({ id: event.id.toString(), type: event.type })
+      );
+      expect(JSON.stringify(logger.error.mock.calls)).not.toContain(PERSONAL_EMAIL);
+    }
+  );
+
+  test('a delayed dispatch without a queue logs the event id and type only', async () => {
+    const logger = fakeLogger();
+    const dispatcher = new AsyncEventDispatcherService(
+      { id: 'test', kafka: { brokers: [] }, logger: logger as never },
+      {} as Producer,
+      undefined as never
+    );
+    const event = eventWithPersonalData();
+
+    await dispatcher.dispatch('account', event, { delay: 1_000 });
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'queue is not configured',
+      expect.objectContaining({ id: event.id.toString(), type: event.type })
+    );
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain(PERSONAL_EMAIL);
   });
 });

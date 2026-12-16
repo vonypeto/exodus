@@ -10,7 +10,8 @@ Rules: [docs/guides/handover.md](../../../docs/guides/handover.md). Never create
 ## 1. Gather facts (don't guess)
 
 - `git status`, `git log --oneline main..HEAD`, `git diff --stat main...HEAD`
-- Results you actually ran (`pnpm typecheck`, `TEST_RETRIES=0 pnpm test`, smoke test), with counts.
+- Results you actually ran (`pnpm typecheck`, `pnpm lint`, `pnpm docs:check`, `TEST_RETRIES=0 pnpm test`,
+  `pnpm test:web`, smoke test), with counts.
 - What was skipped or not verified.
 
 ## 2. Pull request description

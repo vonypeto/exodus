@@ -88,8 +88,8 @@ changes must come with the admin who made them.
 
 - **Given** an admin with the reports page switched on
 - **When** the admin opens the reports page
-- **Then** the page shows the total ("Accounts") and one figure each for active, suspended, inactive and
-  deleted, with 0 for a status that has no accounts
+- **Then** the page shows the total ("Accounts") and one figure each for active, pending, suspended, inactive
+  and deleted, with 0 for a status that has no accounts
 
 ### AC12 — The reports page lists registrations per day
 

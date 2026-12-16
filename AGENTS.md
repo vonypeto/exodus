@@ -40,9 +40,9 @@ Terms: [`docs/glossary.md`](docs/glossary.md).
 | Typecheck everything | `pnpm typecheck` |
 | Unit + integration tests | `pnpm test` (in-memory `mongod`, no Docker); validate with `TEST_RETRIES=0` |
 | One project / file | `pnpm test apps/auth` · `pnpm test path/to/file.spec.ts` |
-| Web app tests (Vitest, not in `pnpm test`) | `pnpm nx test @exodus/web` |
+| Web app tests (Vitest, `apps/web/tests`, not in `pnpm test`) | `pnpm test:web` |
 | PostgreSQL tests (when enabled) | `pnpm test:postgres` |
-| Lint / format | `pnpm lint` · `pnpm format` |
+| Lint / format / docs check | `pnpm lint` · `pnpm format` · `pnpm docs:check` |
 | Build a service | `pnpm nx build @exodus/auth` (→ `dist/auth/main.js`) |
 | Local infrastructure | `pnpm infra:up` / `pnpm infra:down` (Docker) |
 | Run a service in dev | `cp .env.sample .env` then `pnpm nx dev @exodus/auth` (other modes: `dev:projection`, account and report `dev:asyncevent`) |
@@ -94,7 +94,7 @@ Terms: [`docs/glossary.md`](docs/glossary.md).
 
 ## Code style (summary — full guide in `docs/guides/coding-standards.md`)
 
-- Layout follows Opexa: entry apps in `src/apps/<entry-app>/` (`app`, `<name>-projection`, `async-event`),
+- Layout: entry apps in `src/apps/<entry-app>/` (`app`, `<name>-projection`, `async-event`),
   `src/program.ts` + `src/main.ts`, features in
   `features/<feature>/{<feature>.service.ts (commands and reads), <feature>.module.ts, repositories/, libs/}`,
   per-request DataLoaders in `src/apps/app/dataloader.service.ts` (cached on the request object).
@@ -121,7 +121,8 @@ Terms: [`docs/glossary.md`](docs/glossary.md).
 ## Definition of done
 
 - [ ] The feature's `spec.md` (acceptance criteria) and `plan.md` (AC → tests) exist in `docs/planning/features/`; status updated.
-- [ ] `pnpm typecheck`, `pnpm lint` and `TEST_RETRIES=0 pnpm test` pass; new behaviour has a test that failed first.
+- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm docs:check`, `TEST_RETRIES=0 pnpm test` and `pnpm test:web` pass; new
+      behaviour has a test that failed first.
 - [ ] Validated with the `validate-change` loop: independent review (2+ rounds when it ships) and real-run
       proof (e.g. contract suite on Mongo **and** PGlite, built bundle booted); the report lists what is unverified.
 - [ ] Docs updated when behaviour, configuration or architecture changed (`docs/`, ADR if a decision was made).

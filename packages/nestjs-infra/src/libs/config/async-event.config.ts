@@ -22,7 +22,8 @@ export function redisHostPort(config: ConfigService): {
   username?: string;
   password?: string;
 } {
-  const endpoint = config.getString(RedisConfigKeys.Endpoint, { optional: true }) ?? 'localhost:6380';
+  // Required, as in `RedisModule`: a silent localhost fallback hides a missing setting in a deployment.
+  const endpoint = config.getString(RedisConfigKeys.Endpoint) as string;
   const url = new URL(endpoint.includes('://') ? endpoint : `redis://${endpoint}`);
   return {
     host: url.hostname,
@@ -60,7 +61,7 @@ export function asyncEventConsumerOptions(
     kafka: { brokers: kafkaBrokers(config), ...kafkaSecurity(config) },
     redis: redisHostPort(config),
     concurrency:
-      config.getNumber('ASYNC_EVENT_CONCURRENCY', { optional: true }) ??
+      config.getPositiveInteger('ASYNC_EVENT_CONCURRENCY', { optional: true }) ??
       DEFAULT_CONSUMER_CONCURRENCY,
     logger: new Logger(`${context}:async-event-consumer`),
   };

@@ -11,7 +11,7 @@ export const AuthConfigKeys = {
 export function authSettingsFromConfig(config: ConfigService): AuthSettings {
   return {
     refreshTokenTtlSeconds:
-      config.getNumber(AuthConfigKeys.RefreshTokenTtlSeconds, { optional: true }) ??
+      config.getPositiveInteger(AuthConfigKeys.RefreshTokenTtlSeconds, { optional: true }) ??
       DEFAULT_REFRESH_TOKEN_TTL_SECONDS,
   };
 }

@@ -96,3 +96,9 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 - `deploy.sh` imports images with `k3s ctr`, so it needs k3s specifically.
 - The library chart's readiness probe is the liveness `/health`, which checks nothing
   ([011](../011-observability/spec.md)).
+- Kafka topics are created on first use (`allowAutoTopicCreation`). Managed Kafka such as Amazon MSK usually
+  turns auto-creation off, so the first publish or subscribe fails there. Fix: create the topics (partitions,
+  replication) in a deploy step or a migration.
+- A chart installed without `--set environment=…` uses its `development` block (`environment: development`
+  in each `values.yaml`), for example every web flag on. Fix: no default, so a missing value fails the
+  install.

@@ -1,16 +1,18 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageTitle } from '@/components/page-title';
+import { Card, CardDescription, CardHeader } from '@/components/ui/card';
 import { registerAndSignIn } from '@/features/auth/auth-api';
 import { RegisterForm } from '@/features/auth/register-form';
+import { requireGuest } from '@/features/auth/require-guest';
 
-export const Route = createFileRoute('/register')({ component: RegisterPage });
+export const Route = createFileRoute('/register')({ beforeLoad: () => requireGuest(), component: RegisterPage });
 
 function RegisterPage() {
   const navigate = useNavigate();
   return (
     <Card className="mx-auto max-w-sm">
       <CardHeader>
-        <CardTitle>Create an account</CardTitle>
+        <PageTitle className="text-lg">Create an account</PageTitle>
         <CardDescription>
           Already registered? <Link to="/login" className="text-primary underline">Sign in</Link>
         </CardDescription>

@@ -58,8 +58,10 @@ the same token cannot both succeed — the loser is treated as reuse.
 ## Password handling
 
 - scrypt via `@exodus/password-hasher` (shared by account, which hashes, and auth, which verifies):
-  `N=2^17, r=8, p=1`, 64-byte key, 16-byte salt, encoded `scrypt$N$r$p$salt$hash`; hashes with weaker
-  parameters are upgraded on the next successful login.
+  `N=2^15, r=8, p=3` (OWASP; 32 MiB per hash, so four parallel hashes fit the pod memory limit), 64-byte key,
+  16-byte salt, encoded `scrypt$N$r$p$salt$hash`. Each hash stores its own parameters, so hashes made with
+  other settings (for example the older `N=2^17, r=8, p=1`) still verify and are re-hashed with the current
+  settings on the next successful sign-in.
 - 12–128 characters, no composition rules (NIST SP 800-63B).
 - Unknown users still cost one scrypt derivation (`verifyDummy`) to prevent user enumeration by timing.
 

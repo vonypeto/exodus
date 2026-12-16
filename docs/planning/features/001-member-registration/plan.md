@@ -49,10 +49,11 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 |---|---|---|
 | Email or username already reserved (also two sign-ups at once) | The unique index rejects the insert, any partial claim is released, `409 IDENTITY_TAKEN` | Uniqueness is enforced by the database, not by the eventually consistent read model |
 | Event store save fails | Both claims released, `500` | The visitor can retry with the same values |
+| Save fails and the store cannot tell whether the account was saved | Claims kept, logged as `reservations kept, account state unknown` with the account id, `500` | Releasing could let a second account take the email of a saved one; cleaned up by hand |
 | Event saved, Kafka publish fails | Claims kept, `500`; projections get the event only after a replay | Dual write ([ADR 0002](../../../adr/0002-event-sourcing-with-arque.md)); fix in [012](../012-reliable-async-events/spec.md) |
 | Releasing a claim fails | Logged as `reservations not released`; the value stays taken | Rare; cleaned up by hand |
 | `AccountCreated` or `AuditLogged` dispatch fails | Logged warning, still `201` | Side effects are best effort; fix in [012](../012-reliable-async-events/spec.md) |
-| Account broker or auth projection down or behind | `POST /auth/login` returns `401` until it catches up | The web app retries sign-in for about 5 s; events wait in the stream |
+| Account broker or auth projection down or behind | `POST /auth/login` returns `401` until it catches up | The web app tries sign-in 4 times over about 7.5 s; events wait in the stream |
 | Auth projection first starts after accounts already exist | Those accounts never get a credential | Known gap, no backfill ([ADR 0009](../../../adr/0009-services-communicate-through-async-events.md)); deploy auth's projection first |
 | Welcome handler throws | Event redelivered (offset not committed); deduplicated by event id for 24 h | At-least-once delivery, idempotent handler |
 
@@ -72,7 +73,7 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 | AC10 | `apps/account/tests/app/post-accounts-register.spec.ts` |
 | AC11 | `apps/account/tests/async-event/account-created.spec.ts` |
 | AC12 | not covered |
-| AC13 | not covered |
+| AC13 | partly: `apps/web/tests/forms.test.tsx` ("sign-in keeps failing…", "a lock-out (429)…") covers sign-in retries that fail; a registration that signs in and lands on the account page is not tested |
 
 Also: `apps/account/src/features/account/aggregates/account.aggregate.spec.ts` (hash in the event, not in the
 state), `apps/account/tests/account-projection/account-projection.spec.ts` (read model, replay-safe),
@@ -98,6 +99,8 @@ state), `apps/account/tests/account-projection/account-projection.spec.ts` (read
 - The password hash sits in the immutable event store and stream
   ([ADR 0003](../../../adr/0003-auth-owns-credentials.md)).
 - If the publish fails after the save, the caller gets `500` although the account exists; a retry then gets `409`.
+- If a save fails and the store cannot tell whether the account was saved, the email and username stay
+  reserved and the account id is logged for clean-up by hand; nothing removes them on its own.
 - No registration rate limit, so accounts can be spammed: add a per-IP limit in Redis, like auth's login
   throttler.
 - Reservations are never released ([spec](spec.md) FR-4): a deleted account's email and username can never
@@ -105,8 +108,5 @@ state), `apps/account/tests/account-projection/account-projection.spec.ts` (read
 - An admin can send an empty `roles` list and create an account with no role ([spec](spec.md) FR-2): reject
   an empty list.
 - No backfill for projections that start late ([backlog](../../backlog.md)).
-- UI gap: if sign-in still fails after the 10 retries, `/register` shows that error although the account
-  exists, and a second submit says it is taken.
-- UI gap: the backoffice "New account" form has no roles field; admins set roles through the API only.
-- UI gap: `/register` shows the password rules only after a failed submit; add a hint under the field
-  (`features/auth/register-form.tsx`).
+- UI gap: the backoffice "New account" form gives one role (Member or Admin); an account with several roles
+  can only be created through the API.

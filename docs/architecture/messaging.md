@@ -72,6 +72,13 @@ flowchart LR
 Correctness never depends on Redis alone: unique indexes, aggregate version checks and compare-and-set
 updates in the database are the real guarantees; Redis reduces duplicate work.
 
+## Durability and errors
+
+- The MongoDB event store writes with `majority` write concern: an acknowledged event survives a primary
+  failover (a single-node replica set acknowledges at once).
+- A projection or Kafka handler that fails, and every retry, is logged to stderr whether `DEBUG` is set or
+  not.
+
 ## Known limitation
 
 Arque writes the event store and then publishes to Kafka (dual write). A crash between the two leaves an

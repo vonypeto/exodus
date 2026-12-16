@@ -65,8 +65,8 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 | AC8 | `apps/report/tests/app/get-reports-audit.spec.ts` |
 | AC9 | not covered |
 | AC10 | partly: `apps/report/tests/app/get-reports-accounts-summary.spec.ts` (403, 401), `apps/report/tests/app/get-reports-audit.spec.ts` (403); the audit log's `401` is not asserted |
-| AC11 | not covered |
-| AC12 | not covered |
+| AC11 | partly: `apps/web/tests/backoffice.test.tsx` ("a Pending card, audit actions and changes in words…") checks the Pending figure; the total, the other figures and 0 for an empty status are not asserted |
+| AC12 | partly: `apps/web/tests/backoffice.test.tsx` ("announced loading, then empty messages…") checks "No registrations in this period."; picking "Last 7 days" and the per-day list are not tested |
 | AC13 | not covered |
 
 ## Tasks
@@ -83,8 +83,8 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 - [ ] Add test for AC6: the stored entry has the event's `changes` and `at`
 - [ ] Add test for AC9: a self-registration entry shows "self" (null actor)
 - [ ] Add test for AC10: `GET /reports/audit` without a token is `401`
-- [ ] Add test for AC11: the reports page shows the total and the four status figures
-- [ ] Add test for AC12: the reports page lists registrations per day, or the empty message
+- [ ] Add test for AC11: the reports page shows the total and every status figure, 0 for an empty status
+- [ ] Add test for AC12: picking "Last 7 days" lists registrations per day with their counts
 - [ ] Add test for AC13: "Load more" adds older audit entries
 
 ## Risks and follow-ups
@@ -97,5 +97,5 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 - `byStatus` scans the whole read model on each request; fine at current size, cache or pre-aggregate if it
   grows.
 - The audit log has no filter yet; `audit_logs` already has a `target` index for a per-account view.
-- UI gap: the audit table has no loading or empty message; it shows only its headings. Registrations per
-  day have no loading message either.
+- UI gap: the audit log's "Account" and "By" columns show account ids, not usernames, so an admin cannot tell
+  who changed what without looking the id up.

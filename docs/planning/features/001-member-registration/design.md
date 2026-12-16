@@ -127,7 +127,7 @@ flowchart LR
 
 ```text
 ┌──────────────────────────────────────┐
-│ Create an account                    │
+│ Create an account               (h1) │
 │ Already registered? Sign in          │
 │                                      │
 │ [ alert: why the request failed ]    │
@@ -137,24 +137,32 @@ flowchart LR
 │ [                                  ] │
 │ Password                             │
 │ [                                  ] │
+│ At least 12 characters.              │
 │ [          Create account          ] │
 └──────────────────────────────────────┘
 ```
 
 **States:**
 
-- **Checking:** the form checks the field rules before sending and shows the message under the field: "Enter a
-  valid email", "3–32 characters: letters, digits, _ . -", "At least 12 characters". Nothing is sent.
+- **Before typing:** the password field shows its rule, "At least 12 characters.", under it.
+- **Checking:** the form checks the field rules before sending and shows the message under the field (it
+  replaces the hint): "Enter a valid email", "3–32 characters: letters, digits, _ . -", "At least 12
+  characters". Nothing is sent.
 - **Loading:** the button reads "Creating account…" and is disabled while the account is created and during
-  the sign-in retries (up to 10 tries, 500 ms apart).
-- **Error:** a refused request (for example a taken email or username) shows the service's message in the
-  alert above the fields.
+  the sign-in tries (up to 4, after waits of 0.5, 1, 2 and 4 s, so auth's lock-out of 5 failures is never
+  reached).
+- **Error:** a refused request shows a plain sentence in the alert above the fields, for example "That email
+  or username is already registered." If the account was created but sign-in still fails: "Your account was
+  created, but you cannot sign in just yet. Sign in again in a minute." A lock-out (`429`) stops the tries
+  and says "Too many attempts. Wait a few minutes and try again."
 - **Success:** the visitor lands on `/account`, signed in; the header shows "Account" and "Sign out".
-- **No access:** none; the page is public. A signed-in user can open it too.
+- **No access:** none; the page is public. A signed-in user who opens it is sent to `/` (and from there by
+  role).
 
 **Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). Each field
-has a label; a field error is tied to its input (`aria-invalid`, `aria-describedby`) and focus moves to the
-first invalid field; the alert uses `role="alert"`. Enter submits the form.
+has a label; the password hint and a field error are tied to their input (`aria-describedby`, plus
+`aria-invalid` for an error) and focus moves to the first invalid field; the alert uses `role="alert"`. The
+card title is the page's `h1` and the tab reads "Create an account · Exodus". Enter submits the form.
 
 ## Data model
 

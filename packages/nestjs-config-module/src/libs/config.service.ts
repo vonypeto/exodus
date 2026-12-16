@@ -9,6 +9,12 @@ export class MissingConfigError extends Error {
   }
 }
 
+export class InvalidConfigError extends Error {
+  constructor(key: string, expected: string) {
+    super(`invalid config: key=${key} (expected ${expected})`);
+  }
+}
+
 @Global()
 @Injectable()
 export class ConfigService {
@@ -20,7 +26,8 @@ export class ConfigService {
   private get(key: string): string {
     const value = this.options?.data?.[key] || process.env[key];
 
-    if (value === undefined) {
+    // `KEY=` in an env file or chart means "not set", not an empty value.
+    if (value === undefined || value.trim() === '') {
       throw new MissingConfigError(key);
     }
 
@@ -50,8 +57,9 @@ export class ConfigService {
       optional?: true;
     }
   ): number | undefined {
+    let value: number;
     try {
-      return Number(this.get(key));
+      value = Number(this.get(key));
     } catch (err) {
       if (opts?.optional && err instanceof MissingConfigError) {
         return undefined;
@@ -59,6 +67,28 @@ export class ConfigService {
 
       throw err;
     }
+
+    if (!Number.isFinite(value)) {
+      throw new InvalidConfigError(key, 'a number');
+    }
+
+    return value;
+  }
+
+  /** For sizes, counts and durations, where 0, a negative or a fraction is a mistake. */
+  public getPositiveInteger(
+    key: string,
+    opts?: {
+      optional?: true;
+    }
+  ): number | undefined {
+    const value = this.getNumber(key, opts);
+
+    if (value !== undefined && !(Number.isInteger(value) && value > 0)) {
+      throw new InvalidConfigError(key, 'a positive integer');
+    }
+
+    return value;
   }
 
   public getBoolean(key: string): boolean {

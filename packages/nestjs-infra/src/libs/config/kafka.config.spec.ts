@@ -1,4 +1,4 @@
-import { ConfigService } from '@exodus/config';
+import { ConfigService, MissingConfigError } from '@exodus/config';
 import { kafkaSecurity } from './kafka.config';
 import { redisHostPort } from './async-event.config';
 
@@ -41,5 +41,16 @@ describe('redisHostPort', () => {
     expect(
       redisHostPort(config({ REDIS_ENDPOINT: 'rediss://cache.aws:6380', REDIS_USERNAME: 'app', REDIS_PASSWORD: 'pw' }))
     ).toEqual({ host: 'cache.aws', port: 6380, tls: true, username: 'app', password: 'pw' });
+  });
+
+  test('REDIS_ENDPOINT is required (no silent localhost fallback)', () => {
+    const previous = process.env['REDIS_ENDPOINT'];
+    delete process.env['REDIS_ENDPOINT'];
+    try {
+      expect(() => redisHostPort(config({}))).toThrow(MissingConfigError);
+      expect(() => redisHostPort(config({ REDIS_ENDPOINT: '' }))).toThrow(MissingConfigError);
+    } finally {
+      if (previous !== undefined) process.env['REDIS_ENDPOINT'] = previous;
+    }
   });
 });

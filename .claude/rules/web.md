@@ -17,6 +17,8 @@ How-to: `docs/guides/frontend.md`. Screens: `docs/ui/design-system.md`.
 - Never edit `src/route-tree.gen.ts`: the router plugin in `vite.config.ts` generates it from `src/routes/`.
 - The UI is built against the API contract in the feature's `design.md`; if the contract is missing, add it
   there first. Build against the approved mockup in `docs/ui/features/NNN-name/` (`docs/ui/README.md`).
-- Tests are Vitest files next to the code (`*.test.ts`, `*.test.tsx`). Run `pnpm nx test @exodus/web`,
-  because `pnpm test` (Jest) skips `apps/web`.
+- Tests are Vitest files in `apps/web/tests/` (`*.test.ts`, `*.test.tsx`; render helpers in
+  `tests/helpers/render-app.tsx`). Run `pnpm test:web`, because `pnpm test` (Jest) skips `apps/web`.
+- Show errors with `errorMessage` (`src/lib/api.ts`) and statuses or actions with `src/lib/labels.ts`; each
+  page has one `PageTitle`; loading messages use `LiveStatus`.
 - Skills: `vercel-react-best-practices`, `frontend-design`, `shadcn`.

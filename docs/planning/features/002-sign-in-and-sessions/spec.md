@@ -106,8 +106,9 @@ check who is calling without being able to create identities itself.
 ### AC14 — The web app signs out when renewal fails
 
 - **Given** a member in the web app whose refresh token no longer works
-- **When** a request is refused and the renewal fails
-- **Then** the app forgets the session and shows the error
+- **When** a request is refused and the renewal is refused too
+- **Then** the app forgets the session and opens the sign-in page, saying the session has ended (or that the
+  account is disabled, when that is why)
 
 ### AC15 — Signing out in the web app
 
@@ -131,7 +132,8 @@ check who is calling without being able to create identities itself.
 - **FR-9** Signing out ends that session only; access tokens already issued keep working until they expire.
 - **FR-10** Any service can check an access token with the published public key; only the sign-in service can
   issue one. A refresh token is never accepted as an access token.
-- **FR-11** Stored password hashes made with weaker settings are upgraded at the next successful sign-in.
+- **FR-11** Stored password hashes made with other settings than the current ones are re-made with the current
+  settings at the next successful sign-in.
 - **FR-12** The web app keeps the session for the browser tab: it survives a reload, not a closed tab.
 - **FR-13** After signing in on the web, members land on their account page and admins on the backoffice (when it
   is switched on for them).

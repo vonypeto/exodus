@@ -136,8 +136,8 @@ Built from the [design system](../../../ui/design-system.md#patterns).
 
 | Screen | Route | Who sees it | Purpose |
 |---|---|---|---|
-| Account | `/account` | any signed-in user | See username, email and status; edit first and last name |
-| Status control | `/backoffice/accounts`, Status column | admin, `admin-accounts` on | Change an account's status; page layout in [004](../004-backoffice-account-management/design.md#ui) |
+| Account | `/account` | any signed-in user | See username, email and status; edit first and last name and phone number |
+| Status control | `/backoffice/accounts`, Status column | admin, `admin-accounts` on | Change an account's status after a confirm step; page layout in [004](../004-backoffice-account-management/design.md#ui) |
 
 **Screen flow**
 
@@ -146,51 +146,67 @@ flowchart LR
     V["Visitor"] -->|"opens /account"| L["Sign in, /login"]
     M["Signed-in user"] -->|"Account link"| A["Account, /account"]
     A -->|"Save"| A
-    B["Accounts, /backoffice/accounts"] -->|"pick a status"| B
+    B["Accounts, /backoffice/accounts"] -->|"pick a status"| C["Confirm row under the account"]
+    C -->|"Change status"| B
+    C -->|"Cancel or Escape"| B
 ```
 
-**Wireframes:** `/account`, then one row's status control on the accounts page
+**Wireframes:** `/account`, then one row's status control and its confirm row on the accounts page
 
 ```text
 ┌──────────────────────────────────────┐
-│ ada                                  │
-│ ada@example.com · (ACTIVE)           │
+│ Your account                    (h1) │
+│ ada · ada@example.com · (Active)     │
 │                                      │
 │ [ alert: why saving failed ]         │
 │ First name                           │
 │ [ Ada                              ] │
 │ Last name                            │
 │ [ Lovelace                         ] │
+│ Phone number                         │
+│ [ +44 20 7946 0958                 ] │
+│ International format, for example    │
+│ +44 20 7946 0958.                    │
 │ [ Save ]  Saved                      │
 └──────────────────────────────────────┘
 
-Status column, one row:
+Status column, one row, then the confirm row that opens under it:
 ┌───────────────┐
-│ ACTIVE      ▾ │  options: ACTIVE, SUSPENDED, INACTIVE
+│ Active      ▾ │  options: Active, Suspended, Inactive (a pending row also lists Pending)
 └───────────────┘
+│ Change ada from Active to Suspended? They can no longer sign in.                 │
+│ Reason (optional)                                                                │
+│ [ spam                 ]   [ Change status ]  [ Cancel ]                         │
 ```
 
-The options are every status except `PENDING` (and `DELETED`, which only Delete sets). A `PENDING` row has no
-matching option, so its control shows `ACTIVE` ([backlog](../../backlog.md)).
-
-The title is the username; `(ACTIVE)` is the status badge.
+`(Active)` is the status badge. The status options are Active, Suspended and Inactive; a `PENDING` row also
+lists Pending first, so its control shows its real status. Deleted is never offered (only Delete sets it).
 
 **States:**
 
-- **Loading:** `/account` loads the profile before the page shows; there is no loading view of its own.
-- **Empty:** a first or last name never set shows an empty field.
+- **Loading:** `/account` shows its title and an announced "Loading…" until the profile arrives.
+- **Empty:** a first name, last name or phone number never set shows an empty field.
 - **Saving:** the button reads "Saving…" and is disabled.
-- **Error:** a failed save shows the service's message in the alert above the fields; a failed first load
-  shows the router's default error view.
-- **Success:** "Saved" appears next to the button and the fields keep the new values.
-- **Status control:** a change shows the new status in the row at once (from the response). While any change
-  is sent, every status control is disabled. On error the page alert shows the message and the control goes
-  back to the old status. A deleted row shows `DELETED`, disabled.
+- **Error:** a failed save shows a plain sentence in the alert above the fields (an invalid phone number:
+  "Enter the phone number in international format, starting with + and the country code."). A failed first
+  load shows the error with "Try again". A failed background refresh keeps the form and any unsaved edits
+  and shows "Showing the last loaded details." with the error.
+- **Success:** "Saved" appears next to the button (announced) and the fields keep the new values. A cleared
+  phone number that was saved before is removed (sent as `null`).
+- **Status control:** picking a status changes nothing yet: a confirm row opens under the account with the
+  change and its consequence ("They can no longer sign in." or "They can sign in."), an optional reason (sent
+  to the audit log only when given) and "Change status" / "Cancel". Focus moves to the reason; Enter
+  confirms, Escape or Cancel closes the row and returns focus to the select. While the change is sent the
+  button reads "Changing…" and every status control is disabled; on success the row shows the new status at
+  once (from the response) and focus returns to its select. On error the page alert shows the message and
+  the confirm row stays open. A deleted row shows "Deleted", disabled.
 - **No access:** a visitor opening `/account` is sent to `/login`. The status control is on an admin page:
   [004](../004-backoffice-account-management/design.md#ui).
 
-**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). Fields
-have labels; each status control is named "Status of {username}".
+**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). "Your
+account" is the page's `h1` (tab: "Your account · Exodus"). Fields have labels; the phone hint is tied to its
+input; "Saved" and "Loading…" are announced (`role="status"`). Each status control is named "Status for
+{username}" and the reason input has the label "Reason (optional)".
 
 ## Data model
 

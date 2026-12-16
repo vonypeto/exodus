@@ -181,7 +181,7 @@ export class MongoStoreAdapter implements StoreAdapter {
         // Retryable writes are a client setting (on by default), not a transaction option.
         session.startTransaction({
           writeConcern: {
-            w: 1,
+            w: 'majority',
           },
         });
 
@@ -272,9 +272,10 @@ export class MongoStoreAdapter implements StoreAdapter {
       const session = await EventModel.startSession();
 
       // Retryable writes are a client setting (on by default), not a transaction option.
+      // `majority`: an event acknowledged here survives a primary failover (also fine on one node).
       session.startTransaction({
         writeConcern: {
-          w: 1,
+          w: 'majority',
         },
       });
 

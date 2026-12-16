@@ -39,8 +39,16 @@ jobs:
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
       - id: bump
         name: next version (preview only while disabled)
+        # Inputs reach the script through env, never `${{ }}` inside it (no shell injection).
+        env:
+          VERSION: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
         run: |
-          npm version "${{ inputs.version || inputs.bump }}" --no-git-tag-version >/dev/null
+          if [[ -n "$VERSION" && ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::version must be semver, e.g. 0.1.1 or 1.0.0-rc.1"
+            exit 1
+          fi
+          npm version "${VERSION:-$BUMP}" --no-git-tag-version >/dev/null
           echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
           echo "Release v$(node -p 'require("./package.json").version') is prepared but not enabled."
       # - name: commit, tag and push

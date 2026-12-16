@@ -137,47 +137,55 @@ flowchart LR
 **Wireframe:** `/backoffice/reports`
 
 ```text
+Reports (h1)
 [ alert: why a request failed ]
-┌───────────┐┌───────────┐┌───────────┐┌───────────┐┌───────────┐
-│ Accounts  ││ Active    ││ Suspended ││ Inactive  ││ Deleted   │
-│ 4         ││ 3         ││ 1         ││ 0         ││ 0         │
-└───────────┘└───────────┘└───────────┘└───────────┘└───────────┘
+┌──────────┐┌──────────┐┌──────────┐┌──────────┐┌──────────┐┌──────────┐
+│ Accounts ││ Active   ││ Pending  ││ Suspended││ Inactive ││ Deleted  │
+│ 4        ││ 2        ││ 1        ││ 0        ││ 0        ││ 1        │
+└──────────┘└──────────┘└──────────┘└──────────┘└──────────┘└──────────┘
 ┌──────────────────────────────────────────────────────────────────┐
 │ Registrations per day                       [ Last 30 days   ▾ ] │
-│ Aggregated in the database (MongoDB $facet / PostgreSQL          │
-│ GROUP BY).                                                       │
+│ New accounts per day (UTC).                                      │
 │ 2026-12-15  ████████████████████████████████████████████       2 │
 │ 2026-12-16  ██████████████████████                             1 │
 └──────────────────────────────────────────────────────────────────┘
 ┌──────────────────────────────────────────────────────────────────┐
 │ Audit log                                                        │
-│ Every account change, sent as an AuditLogged async event and     │
-│ stored by the report service.                                    │
-│ When                    Action            Account By     Changes │
-│ 12/16/2026, 10:40:00 AM (account.deleted) Ci4d…   Ci4d…  {}      │
-│ 12/16/2026, 10:12:00 AM (account.created) Ci4e…   self   {…}     │
+│ Every change to an account, newest first. A change can take a    │
+│ few seconds to appear.                                           │
+│ When                    Action           Account By     Changes  │
+│ 12/16/2026, 10:41:00 AM (Status changed) Ci4d…   Ci4f…  Status:  │
+│                                                         Suspended│
+│                                                         · Reason:│
+│                                                         spam     │
+│ 12/16/2026, 10:40:00 AM (Deleted)        Ci4d…   Ci4f…  —        │
+│ 12/16/2026, 10:12:00 AM (Created)        Ci4e…   Self   Email: … │
 │                          [ Load more ]                           │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-`(account.deleted)` is the action badge. "Account" and "By" show account ids; "By" shows "self" for a
-self-registration. "When" uses the browser's locale (`toLocaleString()`, with seconds). There is no
-`PENDING` card, so the four status cards can add up to less than "Accounts" ([backlog](../../backlog.md)).
+`(Status changed)` is the action badge: Created, Profile updated, Status changed, or Deleted (red). "Account"
+and "By" show account ids; "By" shows "Self" for a self-registration. "Changes" lists the changed fields in
+words ("Status: Suspended · Reason: spam", "First name: Ada · Phone number: …"), "—" when there are none,
+and wraps inside its column. "When" uses the browser's locale (`toLocaleString()`, with seconds). The six
+cards sit 2 per row on phones, 3 from `sm` and 6 from `lg`; they add up to "Accounts".
 
 **States:**
 
-- **Loading:** each figure shows "—"; the per-day list and the audit table body are empty.
-- **Empty:** "No registrations in this period."; a status with no accounts shows 0. An empty audit log shows
-  only the column headings.
-- **Error:** one alert at the top shows the totals' message, or else the audit log's.
+- **Loading:** each figure shows "—"; registrations per day and the audit table each show an announced
+  "Loading…".
+- **Empty:** "No registrations in this period."; a status with no accounts shows 0; an empty audit log shows
+  "No changes yet."
+- **Error:** one alert at the top shows the totals' message, or else the audit log's, as a plain sentence.
 - **Period:** "Last 7 days", "Last 30 days" (default) or "Last 90 days"; a change reloads the totals and the
   per-day list.
-- **More pages:** "Load more" shows only while older entries exist; it reads "Loading…" while they load.
+- **More pages:** "Load more" shows only while older entries exist; it reads "Loading…" while they load
+  (announced as "Loading more changes…").
 - **No access:** a visitor is sent to `/login`; a member, or an admin with `admin-reports` off, to `/account`.
 
-**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). The period
-control is named "Period". Each bar's count is also shown as text, so the chart needs no colour or shape to
-read.
+**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). "Reports"
+is the page's `h1` (tab: "Reports · Exodus"). The period control is named "Period". Each bar's count is also
+shown as text, so the chart needs no colour or shape to read.
 
 ## Data model
 
