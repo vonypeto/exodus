@@ -1,6 +1,6 @@
 ## Summary
 
-<!-- What this changes and why, in two or three sentences. Link the story: docs/planning/epics/EPIC-NNN-… (story NNN.N). -->
+<!-- What this changes and why, in two or three sentences. Link the feature: docs/planning/features/NNN-…/spec.md and the acceptance criteria it covers (AC1, AC2…). -->
 
 ## Changes
 
@@ -23,4 +23,4 @@
 - [ ] Acceptance criteria of the story each have a test
 - [ ] Docs updated where this change made them untrue (architecture, API, guides, `.env.sample`)
 - [ ] New decision recorded as an ADR; new gaps added to `docs/planning/backlog.md`
-- [ ] Story status updated in its epic and `docs/planning/roadmap.md`
+- [ ] Feature status updated in its `spec.md` and `docs/planning/roadmap.md`; `plan.md` maps each acceptance criterion to its test

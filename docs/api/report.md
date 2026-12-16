@@ -9,6 +9,9 @@ needs an admin access token (`Authorization: Bearer <access token>`) issued by t
 | GET | `/reports/audit` | admin | `?first=20&after=<cursor>` (newest first) | `200` `{ edges: [{ node: AuditEntry, cursor }], pageInfo: { hasNextPage, endCursor } }` | `400`, `401`, `403` |
 | GET | `/health` | public | — | `200` | — |
 
+Query values: `days` 1–366 (default 30; UTC days including today); `first` 1–100 (default 20); `after` the
+22-character `endCursor` of a previous page. A value out of range or of the wrong shape is `400`.
+
 **AccountSummary** (`total` and `byStatus` cover all accounts; `registrationsByDay` the last `days` UTC days,
 oldest first, days without registrations omitted)
 

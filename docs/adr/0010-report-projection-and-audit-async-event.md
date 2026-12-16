@@ -17,9 +17,10 @@ A new service, `apps/report` (port 3003), with the same layout and modes as acco
 | Data | Mechanism | Details |
 |---|---|---|
 | Report read model (`report_accounts`) | Projection of account domain events | `--mode projection --projections account`, id `report.projection.account`, from `MemberAccountCreated` / `MemberAccountStatusChanged`; only id, status and dates |
-| Audit log (`audit_logs`) | Async event `AuditLogged` | The account controller dispatches it to `[AsyncEventContexts.Report]` after every change (`actor`, `action`, `target`, `changes`, never secrets); `--mode asyncevent` stores it, idempotent on the event id |
+| Audit log (`audit_logs`) | Async event `AuditLogged` | The account controller dispatches it to `[AsyncEventContexts.Report]` after every real change made through the API (`actor`, `action`, `target`, `changes`, never secrets); `--mode asyncevent` stores it, idempotent on the event id |
 
-- Summaries are computed in the database (MongoDB `$facet`/`$group`, PostgreSQL `GROUP BY`), not in Node.
+- Summaries are computed in the database (MongoDB `$facet`/`$group`, PostgreSQL `GROUP BY`), not in Node; only
+  the total is summed in the service from the per-status counts.
 - A failed `AuditLogged` dispatch is logged and does not fail the request, like every async event.
 - Admin only: `GET /reports/accounts/summary`, `GET /reports/audit` (cursor pages).
 

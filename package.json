@@ -8,6 +8,7 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "lint": "oxlint apps packages",
+    "docs:check": "node tools/docs/check-docs.mjs",
     "format": "prettier --write \"{apps,packages,docs}/**/*.{ts,md,json}\"",
     "format:check": "prettier --check \"{apps,packages}/**/*.ts\"",
     "infra:up": "docker compose up -d redpanda-1 redpanda-2 redpanda-3 redis postgres mongodb",

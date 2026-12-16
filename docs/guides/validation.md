@@ -19,7 +19,7 @@ flowchart LR
 ```
 
 1. **Plan.** For anything beyond a one-line fix, write the goal, the approach and *how it will be checked*
-   before building (the story in `docs/planning/epics/`, or the PR body).
+   before building (the feature's acceptance criteria in `docs/planning/features/`, or the PR body).
 2. **Build test-first.** Write the failing test, watch it fail for the right reason, then make it pass.
 3. **Builder self-check.** `pnpm typecheck`, `pnpm lint`, and the tests of the files you touched. Re-read
    your own diff once, as a stranger would.

@@ -84,7 +84,8 @@ remote test server, reach it through an SSH tunnel and use the same localhost UR
 `ssh -N -L 3000:localhost:3000 -L 27018:localhost:27018 <server>`, then http://localhost:3000 (the web app
 forwards `/api/*` to every service) and MongoDB Compass at `mongodb://localhost:27018/?directConnection=true`.
 
-Kubernetes on a throw-away single-node cluster (k3s/kind with Docker): `pnpm deploy:k8s:test [auth|account|report|web]`
+Kubernetes on a throw-away single-node cluster, k3s only (images are imported with `k3s ctr`):
+`pnpm deploy:k8s:test [auth|account|report|web]`
 creates the namespace, test infrastructure, secrets (including a generated admin password), the migration Job
 and the charts, then runs the smoke test; `pnpm deploy:k8s:test --delete` removes it all. Real environments: [environments.md](environments.md).
 

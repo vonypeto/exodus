@@ -24,7 +24,7 @@
 | `/accounts/me` lags after a change | The account projection hasn't processed the event yet | A missing row falls back to the aggregate, a stale row does not; check the `account-projection` workload is running |
 | `migrations are locked` | A previous run crashed holding the lock | Mongo: delete `_migrations/__lock__`; Postgres: the advisory lock drops with the session |
 | Kafka clients connect then hang | Wrong advertised listener | Host processes use `localhost:919N`; containers use `redpanda-N:9092` |
-| Jest: `Missing required sub-document 'driver' in the client metadata document` | MongoDB driver 7 (Mongoose 9) handshake inside Jest | Keep Mongoose 8 / driver 6 (EPIC-004) |
+| Jest: `Missing required sub-document 'driver' in the client metadata document` | MongoDB driver 7 (Mongoose 9) handshake inside Jest | Keep Mongoose 8 / driver 6 ([feature 009](../planning/features/009-platform-upgrade/plan.md)) |
 | Every aggregate load times out (`Server selection timed out` in `findLatestSnapshot`) | Snapshot read required a secondary | Fixed: `secondaryPreferred` (single-node replica sets work) |
 | Integration test gets `400 {"statusCode":400,"message":"Bad Request"}` on a valid JSON body | Several Nest apps running at once in one Jest worker; body-parser sees an aborted stream | `maxConcurrency: 1` in `jest.config.js`; validate with `TEST_RETRIES=0` |
 | Jest: `Must use import to load ES Module` for `@nestjs/*` | NestJS 12 is ESM-only | Listed in `ESM_ONLY_PACKAGES` in `jest.config.js` |

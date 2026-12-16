@@ -1,7 +1,7 @@
 # Environments: development, staging, production
 
-Follows Opexa: one Kubernetes cluster per environment, one Helm chart per service, and the
-environment chosen at deploy time with `--set environment=<env>`.
+One Kubernetes cluster per environment, one Helm chart per service, and the environment chosen at deploy
+time with `--set environment=<env>`.
 
 ## What runs where
 
@@ -20,17 +20,20 @@ and is merged over the defaults by the library chart (`exodus.environmentValues`
 
 ```yaml
 environment: development        # picked with --set environment=<env>
-development:                    # 1 replica, no HPA/PDB, NODE_ENV=development, dev host
+development:                    # 1 replica, no HPA/PDB; services NODE_ENV=development, web flags on
   workloads: { app: { replicas: 1, autoscaling: { enabled: false } } }
 staging:                        # HPA 2–4
-production:                     # the defaults (HPA 2–10, PDB)
+production:                     # the defaults: HPA and PDB (see below)
 ```
+
+Production HPA defaults differ per chart: auth and account 2–10, report 2–4, web 2–6. No chart sets an
+Ingress host; add one per environment block when needed.
 
 The selected block wins over `-f`/`--set` values for the same key: put per-environment overrides inside
 the block (e.g. a staging Ingress host under `staging:`).
 
 Secrets per environment: set `externalSecret.enabled: true` and the chart creates an `ExternalSecret`
-reading `exodus/<environment>/<chart>` from the secret manager (Opexa's InfisicalSecret, per `envSlug`).
+reading `exodus/<environment>/<chart>` from the secret manager.
 
 ## Deploy
 
@@ -49,7 +52,7 @@ Per-environment settings added with the web app and the report service:
 
 | Key | Chart | Notes |
 |---|---|---|
-| `FEATURE_FLAGS` | `web` (`env`), services when they use `featureEnabled` | Comma separated; on in `development` (`admin-accounts,admin-reports`), off elsewhere until switched on |
+| `FEATURE_FLAGS` | `web` (`env`) | Comma separated; on in `development` (`admin-accounts,admin-reports`), off elsewhere until switched on. Limits: [006](../planning/features/006-feature-flags/plan.md#risks-and-follow-ups) |
 | `AUTH_URL`, `ACCOUNT_URL`, `REPORT_URL` | `web` (`env`) | Where nginx forwards `/api/*`; defaults are the in-namespace Services |
 | `REPORT_MONGODB_URI` | `report` (secret) | Plus the usual `EVENT_STORE_MONGODB_URI`, `KAFKA_BROKERS`, `REDIS_ENDPOINT`, `REDLOCK_REDIS_ENDPOINTS` |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD` | `account` (secret) | Optional predefined backoffice admin; created once: changing the password here later has no effect |

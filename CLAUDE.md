@@ -5,7 +5,7 @@
 ## Claude Code specifics
 
 - **Skills** (`.claude/skills/`, loaded on demand):
-  - `project-planning` — find or write the story and acceptance criteria in `docs/planning/` first.
+  - `project-planning` — find or write the feature's spec (acceptance criteria) in `docs/planning/features/` first.
   - `exodus-architecture` — orientation: where things live and how services talk.
   - `nestjs-feature` — add a feature module with Mongo + Postgres repositories, tokens and tests.
   - `event-sourcing` — add aggregate commands/events and projection handlers safely.

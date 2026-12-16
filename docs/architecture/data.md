@@ -60,7 +60,7 @@ services never share tables or collections.
 
 | Store | auth | account | report |
 |---|---|---|---|
-| MongoDB (active) | `AUTH_MONGODB_URI`: credentials (projected from account events), sessions | `ACCOUNT_MONGODB_URI`: accounts read model | `REPORT_MONGODB_URI`: `report_accounts` (projected from account events), `audit_logs` |
+| MongoDB (active) | `AUTH_MONGODB_URI`: credentials (projected from account events), sessions | `ACCOUNT_MONGODB_URI`: accounts read model, `reservations` (unique email and username claims) | `REPORT_MONGODB_URI`: `report_accounts` (projected from account events), `audit_logs` |
 | PostgreSQL (ready) | `AUTH_POSTGRES_URI` | `ACCOUNT_POSTGRES_URI` | `REPORT_POSTGRES_URI` |
 | Event store | `EVENT_STORE_MONGODB_URI`, projection mode only (projection checkpoints) | `EVENT_STORE_MONGODB_URI` (or `EVENT_STORE_POSTGRESQL_URI`) | `EVENT_STORE_MONGODB_URI`, projection mode only |
 

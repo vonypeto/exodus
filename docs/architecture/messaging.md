@@ -40,7 +40,7 @@ sequenceDiagram
     B->>P: exodus.account.projection.account
     B->>AP: exodus.auth.projection.account
     B->>RP: exodus.report.projection.account
-    P->>P: skip if version <= checkpoint, apply, save checkpoint
+    P->>P: skip if version is at or below the checkpoint, apply, save checkpoint
 ```
 
 The broker runs in the account service's projection workload, so auth's and report's projections receive nothing
@@ -52,7 +52,7 @@ Partition key = aggregate id, so events of one account stay ordered.
 
 ```mermaid
 flowchart LR
-    Svc["Service"] -->|"dispatch now"| Topic[["async-event-<context>"]]
+    Svc["Service"] -->|"dispatch now"| Topic[["async-event-{context}"]]
     Svc -->|"dispatch with delay"| Bull[("Redis · BullMQ")]
     Bull -->|"when due"| Topic
     Topic --> Consumer["@AsyncEventHandler"]

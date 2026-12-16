@@ -49,7 +49,7 @@ description: Orientation for the Exodus NestJS monorepo — where code lives, ho
 
 ## Before you change things
 
-1. Find the story in `docs/planning/` (`project-planning` skill); read `docs/architecture/overview.md`
+1. Find the feature in `docs/planning/features/` (`project-planning` skill); read `docs/architecture/overview.md`
    (C4 diagrams) and the relevant ADR in `docs/adr/`.
 2. Follow `AGENTS.md` rules (repository pattern, no plaintext secrets in events, idempotent handlers, `import type`).
 3. Persistence: MongoDB active; PostgreSQL providers are the commented block next to it.

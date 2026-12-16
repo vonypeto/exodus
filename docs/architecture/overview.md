@@ -12,7 +12,7 @@ arc42-lite. Diagrams use Mermaid (C4 levels 1–3).
 | Secure by default | Hashed credentials, ES256 tokens + JWKS, refresh rotation, no plaintext secrets in events |
 | Scale reads/writes independently | One image per service, started in `app`, `asyncevent` or `projection` mode |
 
-Constraints: Node ≥ 24 (LTS), TypeScript, NestJS 11, Nx + pnpm, Kafka-compatible broker (Redpanda), Redis.
+Constraints: Node ≥ 24 (LTS), TypeScript, NestJS 12, Nx + pnpm, Kafka-compatible broker (Redpanda), Redis.
 
 ## 2. System context (C4 L1)
 
@@ -84,7 +84,7 @@ flowchart TB
     end
     S["Feature service<br/>(use cases, domain errors)"]
     A["Aggregate<br/>(command + event handlers)"]
-    R["Repository&lt;T&gt; (token)"]
+    R["Repository of T (token)"]
     M["MongooseRepository"]
     D["DrizzleRepository"]
     X["Ports<br/>(LoginThrottler, PasswordHasher)"]
@@ -125,16 +125,20 @@ sequenceDiagram
     participant AP as auth projection
     participant K as Kafka async-event-account
     participant AA as account asyncevent
+    participant KR as Kafka async-event-report
+    participant RA as report asyncevent
 
     U->>AC: POST /accounts/register {email, username, password}
-    AC->>AC: email/username free in read model? (else 409 IDENTITY_TAKEN)
-    AC->>ES: CreateMemberAccount -> MemberAccountCreated {email, username, roles, passwordHash}
-    AC->>K: AccountCreated (failure logged, not returned)
+    AC->>AC: insert email and username keys in reservations (unique index, else 409 IDENTITY_TAKEN)
+    AC->>ES: CreateMemberAccount → MemberAccountCreated {email, username, roles, passwordHash}
+    AC-)K: AccountCreated (failure logged, not returned)
+    AC-)KR: AuditLogged account.created (failure logged, not returned)
     AC-->>U: 201 account
     ES-->>P: build accounts read model (hash not stored)
     P-->>AP: broker routes MemberAccountCreated to the auth stream
     AP->>AP: createCredential (idempotent on id)
     K->>AA: welcome flow (deduplicated)
+    KR->>RA: store in audit_logs (idempotent on event id)
 ```
 
 Until auth's projection has run, `POST /auth/login` returns `401` for a moment; clients retry.
@@ -208,7 +212,8 @@ with different args. Helm charts: `apps/{auth,account,report,web,migration}/helm
 ## 7. Cross-cutting concepts
 
 - **Configuration**: `ConfigService` (`@exodus/config`), env keys documented in `.env.sample`.
-- **Errors**: domain errors → per-service exception filter; `DuplicateKeyError` → 409 globally.
+- **Errors**: one global `AllExceptionsFilter`: domain errors → `{ error: { code, message } }` with their
+  status; `DuplicateKeyError` → 409; validation and guard errors keep Nest's body.
 - **Validation**: global `ValidationPipe` (whitelist, forbid unknown, transform).
 - **Serialization**: `ObjectId` → base58 string in responses (`ObjectIdSerializerInterceptor`).
 - **Health**: `GET /health` + `./health` file for container probes.
@@ -221,7 +226,7 @@ with different args. Helm charts: `apps/{auth,account,report,web,migration}/helm
 | Access tokens valid until expiry after logout | 15-min TTL; refresh revoked immediately (ADR 0004) |
 | Redis is a single node locally | Use a managed/replicated Redis in production |
 | Credentials are created asynchronously after register | Login may `401` briefly; the auth projection is idempotent on id |
-| Uniqueness checked against the read model | Concurrent duplicates possible; upgrade: reservation collection (ADR 0009) |
+| Email and username uniqueness | A uniquely indexed `reservations` collection claimed before the command (ADR 0009 update); after a delete: [001 spec](../planning/features/001-member-registration/spec.md) FR-4 |
 | Password hash in the immutable event store | Hash only, internal Kafka, only auth reads it (ADR 0003) |
 | Audit log is best-effort (a failed `AuditLogged` dispatch is only logged) | Follow-up if audits must be complete: transactional outbox (ADR 0010) |
 | Web tokens in `sessionStorage` are readable by any XSS | Upgrade: backend-for-frontend with an `httpOnly` refresh cookie ([frontend.md](../guides/frontend.md)) |

@@ -28,7 +28,7 @@ the PR only when they ask.
 | Changed endpoints or payloads | `docs/api/<service>.md` |
 | Added config keys | `.env.sample` + `docs/guides/getting-started.md` |
 | Changed commands / workflow | `AGENTS.md` (keep it short) and `README.md` |
-| Moved a story | The epic in `docs/planning/epics/` and `docs/planning/roadmap.md` |
+| Moved a feature | Its `spec.md` status and `plan.md` tasks in `docs/planning/features/`, and `docs/planning/roadmap.md` |
 | Found a gap it did not fix | A row in `docs/planning/backlog.md` |
 | Changed Docker, Helm, deploy scripts | `docs/guides/getting-started.md`, `docs/guides/environments.md` |
 

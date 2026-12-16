@@ -32,4 +32,4 @@ NetworkPolicy needs the VPC CNI network-policy feature enabled.
 ## Not covered yet
 
 - MSK IAM authentication (KafkaJS needs a third-party mechanism plugin); use SASL/SCRAM.
-- CI pipeline that builds, pushes to ECR and deploys (EPIC-005).
+- CI pipeline that builds, pushes to ECR and deploys ([feature 010](../planning/features/010-deployment-and-environments/spec.md)).

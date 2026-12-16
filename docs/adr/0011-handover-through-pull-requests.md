@@ -13,7 +13,7 @@ and agents ended up in shared docs.
 ## Decision
 
 - `docs/` holds only lasting knowledge: architecture, ADRs, guides, runbooks, API reference and planning
-  (epics, roadmap, [backlog](../planning/backlog.md)).
+  (feature specs and plans, roadmap, [backlog](../planning/backlog.md)).
 - A handover is the **pull request**: its [template](../../.github/pull_request_template.md) carries what
   changed, how it was verified, what is not verified and the deploy notes. Gaps go to the backlog or an epic,
   decisions to an ADR.

@@ -1,30 +1,29 @@
 # Roadmap
 
-Priority order, top first. Each epic links to its file with stories, acceptance criteria and technical
-analysis. Update the status here and in the epic in the same change.
+Every feature in priority order. Each links to its folder in [`features/`](features/): the spec
+(acceptance criteria), the plan (approach, tests, tasks) and the design (diagrams, contracts). Change the
+status here and in the feature's `spec.md` in the same pull request.
 
-| Epic | Outcome | Status |
-|---|---|---|
-| [EPIC-001](epics/EPIC-001-identity-and-accounts.md) | Members register, sign in and manage their account; admins manage account status | done |
-| [EPIC-002](epics/EPIC-002-repository-filtering-and-scale.md) | One repository API (filters, cursor pages) that behaves the same on MongoDB and PostgreSQL and scales to millions of rows | done |
-| [EPIC-003](epics/EPIC-003-integration-test-coverage.md) | Every HTTP endpoint, async-event consumer and projection has an integration test | in progress |
-| [EPIC-004](epics/EPIC-004-platform-upgrade.md) | Current, supported dependencies with no deprecated APIs or packages | in progress |
-| [EPIC-005](epics/EPIC-005-production-readiness.md) | The stack runs end to end in containers with CI, metrics and alerts | planned |
+## Product features
 
-## System at a glance
+| # | Feature | Outcome | Status |
+|---|---|---|---|
+| 001 | [Member registration](features/001-member-registration/spec.md) | Visitors register and admins create members; they can sign in right after | in progress |
+| 002 | [Sign-in and sessions](features/002-sign-in-and-sessions/spec.md) | Members sign in, stay signed in safely and sign out | in progress |
+| 003 | [Account profile and status](features/003-account-profile-and-status/spec.md) | Members manage their profile; a suspension takes effect everywhere | in progress |
+| 004 | [Backoffice account management](features/004-backoffice-account-management/spec.md) | A predefined admin, and backoffice pages to find, edit and delete accounts | in progress |
+| 005 | [Reports and audit log](features/005-reports-and-audit-log/spec.md) | Admins see account totals, registrations per day and who changed what | in progress |
+| 006 | [Feature flags](features/006-feature-flags/spec.md) | Parts of the app are switched on per environment without a new build | in progress |
 
-```mermaid
-flowchart LR
-    U["Client apps"] -->|HTTPS + JWT| AUTH["auth service<br/>login, tokens, JWKS"]
-    U -->|HTTPS + JWT| ACC["account service<br/>register, accounts API"]
-    ACC -->|events| ES[("Event store<br/>MongoDB")]
-    ES -->|Arque stream| K{{"Kafka / Redpanda"}}
-    K --> PROJ["account projection"] --> RM[("Account read model")]
-    K --> AUTHP["auth account projection"] --> ADB[("Auth DB<br/>credentials, sessions")]
-    ACC -->|AccountCreated| K
-    K --> ACCC["account async-event consumer<br/>side effects"]
-    AUTH --- R[("Redis<br/>throttling, locks")]
-    AUTH --- ADB
-```
+## Platform features
 
-Full C4 views: [architecture/overview.md](../architecture/overview.md).
+| # | Feature | Outcome | Status |
+|---|---|---|---|
+| 007 | [Repository filtering and pagination](features/007-repository-filtering-and-pagination/spec.md) | One query API that behaves the same on every database and stays fast at millions of rows | in progress |
+| 008 | [Integration test coverage](features/008-integration-test-coverage/spec.md) | Every endpoint, consumer and projection has an integration test | in progress |
+| 009 | [Platform upgrade](features/009-platform-upgrade/spec.md) | Supported dependency versions, no deprecated APIs | in progress |
+| 010 | [Deployment and environments](features/010-deployment-and-environments/spec.md) | One image deployed the same way to development, staging and production | in progress |
+| 011 | [Observability](features/011-observability/spec.md) | Operators see request logs, health, lag metrics and alerts | planned |
+| 012 | [Reliable async events](features/012-reliable-async-events/spec.md) | No event or audit entry is lost when a service crashes | planned |
+
+How the system fits together: [architecture/overview.md](../architecture/overview.md).

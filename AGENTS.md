@@ -27,7 +27,7 @@ Exodus is a **NestJS microservice boilerplate** in an Nx + pnpm monorepo:
   `docs/guides/deploy-aws.md`.
 
 Read [`docs/architecture/overview.md`](docs/architecture/overview.md) before changing structure.
-What to build and when it counts as done: [`docs/planning/`](docs/planning/README.md) (roadmap, epics,
+What to build and when it counts as done: [`docs/planning/`](docs/planning/README.md) (roadmap, feature folders with spec, plan and design,
 stories with acceptance criteria, technical analysis). Find or write the story before coding.
 
 ## Commands
@@ -117,7 +117,7 @@ stories with acceptance criteria, technical analysis). Find or write the story b
 
 ## Definition of done
 
-- [ ] Story and acceptance criteria exist in `docs/planning/epics/`; status updated.
+- [ ] The feature's `spec.md` (acceptance criteria) and `plan.md` (AC → tests) exist in `docs/planning/features/`; status updated.
 - [ ] `pnpm typecheck`, `pnpm lint` and `TEST_RETRIES=0 pnpm test` pass; new behaviour has a test that failed first.
 - [ ] Validated with the `validate-change` loop: independent review (2+ rounds when it ships) and real-run
       proof (e.g. contract suite on Mongo **and** PGlite, built bundle booted); the report lists what is unverified.

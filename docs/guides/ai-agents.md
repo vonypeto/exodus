@@ -8,14 +8,14 @@
 | `CLAUDE.md` | Claude Code | Imports `AGENTS.md` + lists skills and sub-agents |
 | `.claude/settings.json` | Claude Code | Pre-allowed safe commands; denies reading secrets and `git push` |
 | `.claude/skills/<name>/SKILL.md` | Claude Code (auto), any agent (by path) | Step-by-step procedures (project and external skills) |
-| `.claude/agents/*.md` | Claude Code | Sub-agents: `code-reviewer`, `docs-writer` |
+| `.claude/agents/*.md` | Claude Code | Sub-agents: `code-reviewer`, `docs-reviewer`, `docs-writer` |
 | `skills-lock.json` | `npx skills` | Pins external skills installed from skills.sh |
 
 ## Project skills
 
 | Skill | Use when |
 |---|---|
-| `project-planning` | Starting any change: story + acceptance criteria in `docs/planning/` |
+| `project-planning` | Starting any change: the feature's spec (acceptance criteria), plan and design in `docs/planning/features/` |
 | `exodus-architecture` | Orienting before a multi-file change |
 | `nestjs-feature` | Adding an entity/endpoint with Mongo + Postgres repositories |
 | `event-sourcing` | Changing aggregates, events, projections, async events |
@@ -67,9 +67,18 @@ Frontend work uses these three; see [frontend.md](frontend.md#agent-skills-for-f
 
 ## Session workflow
 
-1. Plan: agent reads `AGENTS.md`, finds the story and acceptance criteria in `docs/planning/`
+1. Plan: agent reads `AGENTS.md`, finds the feature and its acceptance criteria in `docs/planning/features/`
    (`project-planning`; `exodus-architecture` for bigger changes); work on a feature branch.
 2. Build: follow the relevant skill; run `pnpm typecheck` and the touched tests.
-3. Validate: `validate-change` (`code-reviewer` sub-agent, 2+ rounds, QA with `TEST_RETRIES=0` and real-run proof).
+3. Validate: `validate-change` (`code-reviewer` sub-agent, 2+ rounds, QA with `TEST_RETRIES=0` and real-run proof;
+   `docs-reviewer` for docs and planning changes).
 4. Finish: `handover` skill → PR description from the template, docs updated, personal notes in `.notes/`.
    Commit/push only when asked.
+
+## AI peer review
+
+| Where | What |
+|---|---|
+| Locally | Sub-agents [`code-reviewer`](../../.claude/agents/code-reviewer.md) (code) and [`docs-reviewer`](../../.claude/agents/docs-reviewer.md) (docs, above all feature folders). Give them the changed files or the PR number, not your conclusions. |
+| Locally and in `ci.yaml` | `pnpm docs:check` (`tools/docs/check-docs.mjs`): links resolve, feature folders have every section, statuses match the roadmap, every acceptance criterion has a row in the plan's test table. `ci.yaml` is manual-only for now (Run workflow). |
+| On GitHub | [`ai-review.yaml`](../../.github/workflows/ai-review.yaml) runs the docs check from the base branch against the PR's files, then both reviewers, and posts one review comment. It never runs the PR's own code. It needs the `ANTHROPIC_API_KEY` repository secret and is manual-only (Run workflow with the PR number) until its `pull_request` trigger is uncommented. |

@@ -1,13 +1,15 @@
 # Auth API
 
-Base URL: `http://localhost:3002` (dev). JSON bodies. Errors: `{ statusCode, message, error }`.
+Base URL: `http://localhost:3002` (dev). JSON bodies. Domain errors (the codes below) have the body
+`{ error: { code, message } }`; validation (`400`) and token-guard (`401`) errors use Nest's
+`{ statusCode, message, error }`.
 
 | Method | Path | Auth | Body | Success | Errors |
 |---|---|---|---|---|---|
-| POST | `/auth/login` | public | `{ identifier, password }` (email or username, case-insensitive) | `200` TokenPair | `401` invalid, `403` disabled, `429` throttled (`Retry-After`) |
-| POST | `/auth/refresh` | public | `{ refreshToken }` | `200` TokenPair (rotated) | `401` invalid/reused/expired, `403` disabled |
+| POST | `/auth/login` | public | `{ identifier, password }` (email or username, case-insensitive) | `200` TokenPair | `400`, `401` `INVALID_CREDENTIALS`, `403` `ACCOUNT_DISABLED`, `429` `TOO_MANY_ATTEMPTS` (`Retry-After`) |
+| POST | `/auth/refresh` | public | `{ refreshToken }` | `200` TokenPair (rotated) | `400`, `401` `INVALID_REFRESH_TOKEN` (invalid, reused or expired), `403` `ACCOUNT_DISABLED` |
 | POST | `/auth/logout` | Bearer | — | `204` | `401` |
-| GET | `/auth/me` | Bearer | — | `200` `{ id, email, username, roles, status }` | `401` |
+| GET | `/auth/me` | Bearer | — | `200` `{ id, email, username, roles, status }` | `401` (`INVALID_CREDENTIALS` if the credential is missing) |
 | GET | `/.well-known/jwks.json` | public | — | `200` `{ keys: [ES256 public JWK] }` (cached 5 min) | — |
 | GET | `/health` | public | — | `200` `{ status: "ok" }` | — |
 

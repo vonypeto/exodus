@@ -24,7 +24,10 @@ On a small machine add `--maxWorkers=2` (each integration test boots a Nest app)
 
 ## Integration tests
 
-Folders mirror the entry apps in `src/apps/`; each folder has one `fixture.ts`:
+Folders mirror the entry apps in `src/apps/`. The `app` and `async-event` folders have one `fixture.ts`;
+the `<name>-projection` folders have none (auth's boots the `app` fixture, account's and report's call the
+handlers directly). `setupFixture(opts?: { mocks })` takes extra provider mocks, except in report, whose
+fixtures take no arguments.
 
 ```
 apps/<svc>/tests/

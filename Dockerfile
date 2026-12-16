@@ -3,7 +3,8 @@
 # One Dockerfile for every image, built from the repository root:
 #   docker build --target service   --build-arg APP=auth    -t exodus/auth .
 #   docker build --target service   --build-arg APP=account -t exodus/account .
-#   docker build --target migration                         -t exodus/migration .
+#   docker build --target service   --build-arg APP=report  -t exodus/report .
+#   docker build --target migration                        -t exodus/migration .
 #   docker build --target web                               -t exodus/web .
 # Dependencies come from pnpm-lock.yaml (reproducible); the bundles are built inside the image.
 
@@ -21,7 +22,7 @@ FROM base AS fetch
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm fetch
 
-# Install offline from the fetched store, then build both service bundles.
+# Install offline from the fetched store, then build the three service bundles (auth, account, report).
 FROM fetch AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
@@ -47,7 +48,7 @@ ENTRYPOINT ["node", "--enable-source-maps", "main.js"]
 CMD ["--mode", "app"]
 
 # The web app: static files built by Vite, served by nginx (non-root, port 8080), which also
-# forwards /api/auth and /api/account to the services and writes /config.json from env.
+# forwards /api/auth, /api/account and /api/report to the services and writes /config.json from env.
 FROM build AS web-build
 RUN pnpm nx build @exodus/web --skip-nx-cache
 

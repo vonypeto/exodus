@@ -1,51 +1,70 @@
-# Planning: what we are building and how "done" is judged
+# Planning: what we build and how "done" is judged
 
-Read this before starting work. Every change belongs to a **story** inside an **epic**; the story says
-*what* must be true when it is done (acceptance criteria) and the epic's technical analysis says *how*.
+Each feature has its own folder in [`features/`](features/) with three files. The split follows
+[GitHub Spec Kit](https://github.com/github/spec-kit/blob/main/spec-driven.md) (the spec says *what* and
+*why*, the plan says *how*), acceptance criteria follow the
+[Gherkin](https://cucumber.io/docs/gherkin/reference/) Given / When / Then rules, and the rest of `docs/`
+follows [Diátaxis](https://diataxis.fr/) (guides, reference, explanation kept apart).
 
-| Document | Purpose |
+| File | Answers | Written by | No… |
+|---|---|---|---|
+| `spec.md` | Problem, user stories, **acceptance criteria**, requirements, success criteria, out of scope, open questions | Product owner / lead, reviewed by the team | technology, endpoints or tables |
+| `plan.md` | Approach and ADRs, where the code lives, data and events, failure modes, **acceptance criteria → tests**, tasks, risks | Engineers | user stories |
+| `design.md` | System architecture of the feature, **sequence diagrams** with requests and responses, request/response contracts, data model | Engineers | copies of `docs/api` (link it) |
+
+| Also here | Purpose |
 |---|---|
-| [roadmap.md](roadmap.md) | Epics in priority order with status. Start here. |
-| [epics/](epics/) | One file per epic: goal, stories with acceptance criteria, technical analysis with sequence diagrams, tasks, risks. |
-| [TEMPLATE.md](TEMPLATE.md) | Copy to start a new epic. |
-| [backlog.md](backlog.md) | Known gaps not in a story yet. |
-| [../architecture/overview.md](../architecture/overview.md) | High-level system architecture (C4 context and containers). |
+| [roadmap.md](roadmap.md) | Every feature in priority order with its status. Start here. |
+| [backlog.md](backlog.md) | Known gaps not planned as a feature yet. |
+| [templates/](templates/) | Copy `spec.md`, `plan.md` and `design.md` to start a feature. |
 
 ## Workflow
 
 ```mermaid
 flowchart LR
-    I["Idea / request"] --> E["Epic file<br/>goal, scope, stories"]
-    E --> A["Acceptance criteria<br/>Given / When / Then"]
-    A --> T["Technical analysis<br/>sequence diagram, data, risks"]
-    T --> B["Build<br/>failing test first"]
-    B --> V["Validate<br/>review + QA (docs/guides/validation.md)"]
-    V --> D["Done<br/>status + docs updated, PR describes it"]
+    I["Request"] --> S["spec.md<br/>stories, acceptance criteria"]
+    S --> R{"Open questions<br/>left?"}
+    R -->|yes| S
+    R -->|no| P["plan.md + design.md<br/>approach, diagrams, contracts"]
+    P --> B["Build<br/>failing test first"]
+    B --> V["Validate<br/>review + real run"]
+    V --> D["Done<br/>status + docs updated"]
 ```
 
-1. **Epic** — one user-visible outcome. Write the goal in one sentence and what is out of scope.
-2. **Stories** — the smallest slices that each deliver value on their own (one PR each, ~400 lines max).
-3. **Acceptance criteria** — Given / When / Then, testable, no implementation detail. Each criterion maps
-   to at least one test (name the spec file in the story when it exists).
-4. **Technical analysis** — where the change goes, a sequence diagram of the main flow, data/index
-   changes, failure modes, what is reused. Check it against the code before building.
-5. **Status** — `planned` → `in progress` → `done` (only with the validation report) or `parked`.
+1. **Start a feature:** copy `templates/` to `features/NNN-short-name/` (next free number) and add a row to
+   the roadmap.
+2. **Spec first.** Write acceptance criteria as numbered scenarios (`AC1`, `AC2`…): one behaviour each,
+   3–5 steps, outcomes a user or another system can see. Mark anything undecided
+   `[NEEDS CLARIFICATION: question]`; don't guess.
+3. **Plan and design** once no open questions remain. Read the code first. Each decision traces to an
+   acceptance criterion; a lasting decision also gets an [ADR](../adr/).
+4. **Build** in small pull requests (one or a few acceptance criteria each, about 400 lines at most).
+5. **Status:** update the feature's `spec.md` and the roadmap together.
 
-## Definition of ready (a story can start)
+## Statuses
 
-- Acceptance criteria written and agreed; dependencies done or stubbed.
-- Technical analysis names the files/modules and the tests that prove each criterion.
+- `planned`: not started.
+- `in progress`: being built, or built but not every acceptance criterion has a passing test yet (the plan's
+  open tasks say what is left).
+- `done`: every acceptance criterion has a passing test.
+- `parked`: stopped on purpose; the spec says why.
 
-## Definition of done (a story is finished)
+## Definition of ready
 
-- Every acceptance criterion has a passing test; `pnpm typecheck`, `pnpm lint`, `pnpm test` green.
-- Validated with the `validate-change` loop (independent review, real-run proof).
-- Docs and the epic status updated; the PR description says what was and was not verified; open gaps are in
-  [backlog.md](backlog.md).
+- No `[NEEDS CLARIFICATION]` left in the parts being built; dependencies are done or stubbed.
+- The plan names the files that change and the test that will prove each acceptance criterion.
+
+## Definition of done
+
+- Every acceptance criterion has a passing test listed in `plan.md`.
+- `pnpm typecheck`, `pnpm lint`, `pnpm docs:check`, `pnpm test` and `pnpm test:web` are green, plus
+  `tools/e2e/smoke.sh` when the plan maps an acceptance criterion to it.
+- Validated with an independent review and a real run ([validation guide](../guides/validation.md)).
+- Spec status, roadmap, `design.md` contracts and the affected guides or `docs/api` are updated in the same
+  pull request; gaps left open are in [backlog.md](backlog.md).
 
 ## For AI agents
 
-- Find the story you are working on in `epics/` before reading code; if none exists, create it from
-  `TEMPLATE.md` and show it to the user first.
-- Never mark a story `done` without the validation report; record what is unverified.
-- The `project-planning` skill (`.claude/skills/project-planning/`) walks through this.
+- Find the feature in [roadmap.md](roadmap.md) before reading code. If the request has none, write its
+  `spec.md` from the template and show it to the user before building (`project-planning` skill).
+- Never mark a feature `done` without the validation result; say what is unverified in the pull request.

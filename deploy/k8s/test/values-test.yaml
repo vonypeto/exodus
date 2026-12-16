@@ -1,4 +1,4 @@
-# Overrides for the throw-away test cluster (shared by the auth, account and migration charts):
+# Overrides for the throw-away test cluster (shared by the auth, account, report, web and migration charts):
 # images built and imported on the node, one replica each, no autoscaling.
 image:
   tag: local

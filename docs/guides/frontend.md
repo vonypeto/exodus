@@ -21,8 +21,7 @@ Versions are the ranges in the root `package.json` (there is no `apps/web/packag
 
 ### Why this stack
 
-The reference codebase (Opexa) uses Next.js 15 with Apollo/GraphQL and Chakra/Ark UI. Exodus exposes REST
-APIs behind JWTs, so a static SPA is enough: it needs no Node server, ships as one nginx image, and is cached
+Exodus exposes REST APIs behind JWTs, so a static SPA is enough: it needs no Node server, ships as one nginx image, and is cached
 at the edge like any static site. TanStack Router gives typed routes, loaders and `beforeLoad` guards;
 TanStack Start is the upgrade path if server rendering is ever needed.
 
@@ -36,8 +35,10 @@ apps/web/
   helm/                         chart (one Deployment, ConfigMap env, optional Ingress)
   src/
     main.tsx                    loads /config.json, creates the router and QueryClient
-    routes/                     one file per route (login, register, account, backoffice.accounts, backoffice.reports)
-    features/<area>/            forms and API calls of one area (auth, backoffice)
+    routes/                     one file per route (login, register, account, backoffice.accounts, backoffice.reports);
+                                the account and backoffice.* routes make their own API calls
+    features/auth/              sign-in and register forms, auth-api.ts (auth API calls)
+    features/backoffice/        account-form.tsx (create form), require-admin.ts (route guard)
     components/ui/              shadcn/ui components; components/form-field.tsx
     lib/                        api.ts (fetch + refresh), session.ts (tokens), config.ts (flags), types.ts
 ```
@@ -104,14 +105,16 @@ the `@/lib/utils` `cn()` import, or add a `components.json` first if you want th
 
 ## Feature flags
 
-One comma-separated env var, `FEATURE_FLAGS=a,b`, used the same way by the web app and the services. Unset
-means every flag is off.
+One comma-separated env var, `FEATURE_FLAGS=a,b`. Unset means every flag is off. Today only the web app reads
+it: flags hide pages and nav links, they do not protect APIs (an admin can still call an API whose page is
+off). Keep names kebab-case: the value is written into `/config.json` unescaped, so a `"` or `\` breaks the
+app ([backlog](../planning/backlog.md)).
 
 | Where | How |
 |---|---|
 | Web | nginx writes `/config.json` from `FEATURE_FLAGS`; `loadConfig()` / `parseFeatureFlags()` (`src/lib/config.ts`) read it at startup and pass `config.featureFlags` in the router context. Dev reads `public/config.json`. |
-| Services | `featureEnabled(config, 'flag')` from `@exodus/nestjs-infra` (`packages/nestjs-infra/src/libs/config/feature-flags.config.ts`) |
-| Compose | `FEATURE_FLAGS` from `.env`, default `admin-accounts,admin-reports` |
+| Services | `featureEnabled(config, 'flag')` from `@exodus/nestjs-infra` (`packages/nestjs-infra/src/libs/config/feature-flags.config.ts`) exists, but nothing calls it yet; set `FEATURE_FLAGS` on a service only once it does |
+| Compose | `FEATURE_FLAGS` from `.env` on the `web` service, default `admin-accounts,admin-reports` |
 | Helm | `env.FEATURE_FLAGS` in `apps/web/helm/values.yaml` (on in `development`, off elsewhere) |
 
 Current flags: `admin-accounts` (backoffice accounts page), `admin-reports` (reports page).
