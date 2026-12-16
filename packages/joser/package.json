@@ -1,5 +1,5 @@
 {
-  "name": "@genesis/object-id",
+  "name": "@exodus/joser",
   "version": "0.0.1",
   "type": "commonjs",
   "main": "./src/index.ts",

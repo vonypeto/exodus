@@ -1,5 +1,5 @@
 {
-  "name": "@highoutputventures/opexa-idempotency",
+  "name": "@exodus/idempotency",
   "version": "0.1.2",
   "type": "commonjs",
   "dependencies": {

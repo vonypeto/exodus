@@ -1,0 +1,48 @@
+---
+name: database-migration
+description: Create, run or revert Exodus database migrations for MongoDB or PostgreSQL using the Opexa timestamp convention (<unix-timestamp>-<kebab-name>.ts in apps/migration/migrations/{mongo,postgres}). Use when adding a collection index, table, column or data backfill, or when a Drizzle schema in repositories/postgresql/ changes.
+---
+
+# Database migrations
+
+## Create
+
+```bash
+pnpm nx run @exodus/migration:create --name="add locale to credentials" --driver=postgres
+# -> apps/migration/migrations/postgres/1797400000-add-locale-to-credentials.ts
+```
+
+Each file exports `description`, `up(context)` and `down(context)`:
+
+```ts
+export async function up(context: MigrationContext) {
+  const sql = await context.postgres('AUTH_POSTGRES_URI');   // or: await context.mongo('AUTH_MONGODB_URI')
+  await sql.query('ALTER TABLE credentials ADD COLUMN IF NOT EXISTS locale text');
+}
+```
+
+## Rules
+
+1. **Immutable**: never edit a migration that may have run anywhere; add a new one.
+2. **Idempotent**: `IF NOT EXISTS` / `createIndex` with explicit names, so a crashed run can be retried.
+3. **Reversible**: implement `down`; if impossible (data loss), throw with an explanation.
+4. **In sync**: a Postgres migration ships in the same change as the Drizzle `pgTable` edit
+   (`repositories/postgresql/`); a Mongo index migration mirrors the `indexes` declared in
+   `repositories/mongodb/`.
+5. **Large backfills**: batch (cursor + bulkWrite / `LIMIT` loops), log progress, never load whole collections.
+6. One concern per migration; name says what it does.
+
+## Run
+
+```bash
+pnpm migrate -- --driver=mongo              # apply pending (tracked in MIGRATION_MONGODB_URI/_migrations)
+pnpm nx run @exodus/migration:status --driver=postgres
+pnpm nx run @exodus/migration:down --driver=postgres   # reverts only the latest
+```
+
+The runner takes a lock (Mongo lock document / Postgres advisory lock) so two deploys can't migrate at once.
+
+## Test
+
+- Mongo: `apps/migration/test/mongo-migrations.integration.spec.ts` runs every file up/down on a real mongod.
+- Postgres: `postgres-migrations.integration.spec.ts` (skipped until Postgres is active; uncomment fixture).

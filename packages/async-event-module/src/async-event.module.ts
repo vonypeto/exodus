@@ -13,7 +13,7 @@ import { ObjectId } from '@exodus/object-id';
 import Redis, { Cluster } from 'ioredis';
 import { Consumer, Kafka, logLevel } from 'kafkajs';
 import { Tokens } from './tokens';
-import {
+import type {
   AsyncEvent,
   AsyncEventModuleOptions,
   AsyncEventOptions,
@@ -281,7 +281,7 @@ export class AsyncEventModule
           provide: Tokens.Redis,
           useFactory: async (options: AsyncEventModuleOptions) => {
             if (!options.redis) {
-              return;
+              return undefined;
             }
 
             if ('cluster' in options.redis) {

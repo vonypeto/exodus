@@ -66,23 +66,5 @@ export type AsyncEventOptions = {
   timestamp: Date;
 };
 
-export type MemberAccountCreatedAsyncEvent = AsyncEvent<
-  'MemberAccountCreated',
-  {
-    id: Buffer;
-    email: string;
-    username: string;
-    password: string;
-  }
->;
-
-export type StartRunCreatedAsyncEvent = AsyncEvent<
-  'StartRunCreated',
-  {
-    id: ObjectId;
-    prompts: string[];
-    brands: string[];
-    models: string[];
-    notes?: string;
-  }
->;
+// Domain-specific async events live with their owning domain (e.g. `@exodus/common`),
+// never in this generic transport package.

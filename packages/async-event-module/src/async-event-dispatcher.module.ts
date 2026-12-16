@@ -6,7 +6,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { Tokens } from './tokens';
-import { AsyncEventDispatcherModuleOptions } from './types';
+import type { AsyncEventDispatcherModuleOptions } from './types';
 import { Kafka, logLevel, Producer } from 'kafkajs';
 import { Queue, Worker } from 'bullmq';
 import { AsyncEventDispatcherService } from './async-event-dispatcher.service';
@@ -67,7 +67,7 @@ export class AsyncEventDispatcherModule implements OnModuleDestroy {
           provide: Tokens.Redis,
           useFactory: async (options: AsyncEventDispatcherModuleOptions) => {
             if (!options.redis) {
-              return;
+              return undefined;
             }
 
             if ('cluster' in options.redis) {
@@ -102,7 +102,7 @@ export class AsyncEventDispatcherModule implements OnModuleDestroy {
             redis?: Cluster
           ) => {
             if (!redis) {
-              return;
+              return undefined;
             }
 
             const queue = new Queue(`{async-event-${options.id}}`, {
@@ -127,7 +127,7 @@ export class AsyncEventDispatcherModule implements OnModuleDestroy {
             redis?: Cluster
           ) => {
             if (!options.redis) {
-              return;
+              return undefined;
             }
 
             const worker = new Worker(

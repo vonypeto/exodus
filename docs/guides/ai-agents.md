@@ -1,0 +1,66 @@
+# Working with AI agents
+
+## Files and what they do
+
+| File | Read by | Purpose |
+|---|---|---|
+| `AGENTS.md` | Claude Code, Codex, Cursor, Copilot, Gemini… | Canonical rules, commands, definition of done (keep short) |
+| `CLAUDE.md` | Claude Code | Imports `AGENTS.md` + lists skills and sub-agents |
+| `.claude/settings.json` | Claude Code | Pre-allowed safe commands; denies reading secrets and `git push` |
+| `.claude/skills/<name>/SKILL.md` | Claude Code (auto), any agent (by path) | Step-by-step procedures |
+| `.claude/agents/*.md` | Claude Code | Sub-agents: `code-reviewer`, `docs-writer` |
+| `skills-lock.json` | `npx skills` | Pins external skills installed from skills.sh |
+
+## Project skills
+
+| Skill | Use when |
+|---|---|
+| `exodus-architecture` | Orienting before a multi-file change |
+| `nestjs-feature` | Adding an entity/endpoint with Mongo + Postgres repositories |
+| `event-sourcing` | Changing aggregates, events, projections, integration events |
+| `database-migration` | Any schema/index/backfill change |
+| `clean-code-review` | Reviewing or refactoring for SOLID/DRY/clean code |
+| `handover` | Ending a session or passing work on |
+
+## External skills with skills.sh
+
+[skills.sh](https://skills.sh) is Vercel's open directory of agent skills; the `skills` CLI installs them per
+project and records them in `skills-lock.json` (commit it).
+
+```bash
+npx skills find nestjs                                   # search the directory
+npx skills add anthropics/skills --skill skill-creator -a claude-code --copy -y
+pnpm skills:install                                      # restore pinned skills after cloning
+pnpm skills:check                                        # CI: exits 1 if upstream changed or files drifted
+npx skills remove <name>
+```
+
+Best practices:
+
+- **Review before installing** — a skill runs with the agent's permissions. Prefer well-known sources
+  (`anthropics/skills`, `vercel-labs/*`) and read the `SKILL.md` you add.
+- Install **per project** (default) so the team shares the same set; use `--copy` so Windows checkouts
+  don't depend on symlinks.
+- Pin with the lockfile; update deliberately with `npx skills update` in its own PR.
+- Set `DISABLE_TELEMETRY=1` in CI.
+
+Installed here (pinned in `skills-lock.json`), reviewed on 2026-12-16:
+
+| Skill | Source | Review notes |
+|---|---|---|
+| `skill-creator` | `anthropics/skills` | Instructions + optional Python eval scripts. `run_eval.py`/`run_loop.py`/`improve_description.py` call `claude -p` (uses your Claude Code login and usage); the eval viewer stops whatever process holds its local port. Nothing runs unless you start an eval. |
+| `find-skills` | `vercel-labs/skills` | Instructions only. Its "install globally with `-y`" step conflicts with our policy — install per project and review first. |
+
+## Writing a new project skill
+
+1. `.claude/skills/<kebab-name>/SKILL.md` with frontmatter `name` and a `description` that says **what** and
+   **when** (the agent decides to load it from the description alone).
+2. Body: short steps, exact commands, file paths, a checklist. Link docs instead of copying them.
+3. Keep it true: when a convention changes, update the skill in the same PR.
+
+## Session workflow
+
+1. Start: agent reads `AGENTS.md` (+ `exodus-architecture` for bigger changes); work on a feature branch.
+2. Build: follow the relevant skill; run `pnpm typecheck && pnpm test`.
+3. Review: run the `code-reviewer` sub-agent on the diff.
+4. Finish: `handover` skill → note in `docs/handover/`, docs updated. Commit/push only when asked.

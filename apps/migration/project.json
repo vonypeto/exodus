@@ -1,0 +1,41 @@
+{
+  "name": "@exodus/migration",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/migration/src",
+  "projectType": "application",
+  "tags": ["type:tool", "scope:shared"],
+  "targets": {
+    "create": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --env-file=.env -r @swc-node/register apps/migration/src/main.ts create {args.name} --driver {args.driver}",
+        "args": "--driver=mongo"
+      }
+    },
+    "up": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --env-file=.env -r @swc-node/register apps/migration/src/main.ts up --driver {args.driver}",
+        "args": "--driver=mongo"
+      }
+    },
+    "down": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --env-file=.env -r @swc-node/register apps/migration/src/main.ts down --driver {args.driver}",
+        "args": "--driver=mongo"
+      }
+    },
+    "status": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --env-file=.env -r @swc-node/register apps/migration/src/main.ts status --driver {args.driver}",
+        "args": "--driver=mongo"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "jest apps/migration" }
+    }
+  }
+}

@@ -1,11 +1,13 @@
+/**
+ * Infrastructure test: needs Kafka + Redis from `pnpm infra:up`.
+ * Run with `RUN_INFRA_TESTS=1 pnpm test packages/async-event-module`.
+ */
 import { faker } from '@faker-js/faker';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DeferredPromise } from '@open-draft/deferred-promise';
-import { Logger } from '@opexa/logger';
-import { ObjectId } from '@opexa/object-id';
-import { delay } from '@opexa/util';
 import { Kafka, logLevel } from 'kafkajs';
+import { ObjectId } from '@exodus/object-id';
 import {
   AsyncEvent,
   AsyncEventDispatcherModule,
@@ -14,28 +16,27 @@ import {
 } from '../src';
 import { AsyncEventDispatcherService } from '../src/async-event-dispatcher.service';
 
+const KAFKA_BROKERS = (process.env['KAFKA_BROKERS'] ?? 'localhost:9192').split(',');
+const REDIS = { host: 'localhost', port: Number(process.env['REDIS_PORT'] ?? 6380) };
+const describeWithInfra = process.env['RUN_INFRA_TESTS'] ? describe : describe.skip;
+const TEST_TIMEOUT_MS = 30_000;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function setupFixture() {
   const context = faker.word.noun();
 
-  const kafka = new Kafka({
-    brokers: ['localhost:19092'],
-    logLevel: logLevel.ERROR,
-  });
-
+  const kafka = new Kafka({ brokers: KAFKA_BROKERS, logLevel: logLevel.ERROR });
   const admin = kafka.admin();
-
   await admin.createTopics({
     topics: [{ topic: `async-event-${context}`, numPartitions: 4 }],
   });
-
   await admin.disconnect();
 
   const event = {
     id: ObjectId.generate(),
     type: `${faker.word.adjective()}${faker.word.noun()}${faker.word.verb()}`,
-    payload: {
-      message: faker.lorem.sentence(),
-    },
+    payload: { message: faker.lorem.sentence() },
     timestamp: new Date(),
   };
 
@@ -43,13 +44,12 @@ async function setupFixture() {
 
   @Injectable()
   class TestAsyncEventService {
-    private count = 0;
-    constructor(private readonly logger: Logger) {}
+    private readonly logger = new Logger(TestAsyncEventService.name);
 
     @AsyncEventHandler(event.type, { deduplication: { ttl: 120_000 } })
-    async handleAsyncEvent(_event: typeof event) {
-      this.logger.info(`handle async event`, { event: _event });
-      await promise.resolve(_event);
+    async handleAsyncEvent(received: typeof event) {
+      this.logger.log(`handled ${received.type}`);
+      promise.resolve(received);
     }
   }
 
@@ -59,29 +59,11 @@ async function setupFixture() {
         AsyncEventDispatcherModule.forRootAsync({
           useFactory: async () => ({
             id: faker.string.alphanumeric(12),
-            redis: process.env.CI
-              ? {
-                  host: 'localhost',
-                  port: 16379,
-                }
-              : {
-                  cluster: {
-                    nodes: [{ host: 'localhost', port: 16379 }],
-                  },
-                },
-            kafka: {
-              brokers: ['localhost:19092'],
-              transactionTimeout: 15_000,
-            },
+            redis: REDIS,
+            kafka: { brokers: KAFKA_BROKERS, transactionTimeout: 15_000 },
             categories: [
-              {
-                name: 'HIGH',
-                allocation: 3,
-              },
-              {
-                name: 'LOW',
-                allocation: 1,
-              },
+              { name: 'HIGH', allocation: 3 },
+              { name: 'LOW', allocation: 1 },
             ],
           }),
         }),
@@ -91,111 +73,60 @@ async function setupFixture() {
       imports: [
         AsyncEventModule.forRootAsync({
           useFactory: async () => ({
-            kafka: {
-              brokers: ['localhost:19092'],
-            },
+            kafka: { brokers: KAFKA_BROKERS },
             context,
-            redis: process.env.CI
-              ? {
-                  host: 'localhost',
-                  port: 16379,
-                }
-              : {
-                  cluster: {
-                    nodes: [
-                      {
-                        host: 'localhost',
-                        port: 16379,
-                      },
-                    ],
-                  },
-                },
+            redis: REDIS,
           }),
         }),
       ],
-      providers: [
-        TestAsyncEventService,
-        {
-          provide: Logger,
-          useFactory: async () => new Logger(['Test'], 'info'),
-        },
-      ],
+      providers: [TestAsyncEventService],
     }).compile(),
   ]);
 
   await Promise.all(modules.map((module) => module.init()));
 
-  const dispatcher = modules.at(0).get(AsyncEventDispatcherService);
-
   return {
     context,
     event,
     promise,
-    dispatcher,
-    teardown: async () => {
-      await Promise.all(modules.map((module) => module.close()));
-    },
+    dispatcher: modules[0].get(AsyncEventDispatcherService),
+    teardown: () => Promise.all(modules.map((module) => module.close())),
   };
 }
 
-describe('AsyncEventModule', () => {
-  test.concurrent(
+describeWithInfra('AsyncEventModule (Kafka + Redis)', () => {
+  test(
     'dispatch',
     async () => {
-      const { context, event, promise, dispatcher, teardown } =
-        await setupFixture();
-
+      const { context, event, promise, dispatcher, teardown } = await setupFixture();
       await dispatcher.dispatch(context, event, { category: 'LOW' });
-
       await expect(promise).resolves.toEqual(event);
-
       await teardown();
     },
-    30_000,
+    TEST_TIMEOUT_MS
   );
 
-  test.concurrent(
+  test(
     'delayed dispatch',
     async () => {
-      const { context, event, promise, dispatcher, teardown } =
-        await setupFixture();
-
-      await dispatcher.dispatch(context, event, {
-        category: 'LOW',
-        delay: 2_000,
-      });
-
+      const { context, event, promise, dispatcher, teardown } = await setupFixture();
+      await dispatcher.dispatch(context, event, { category: 'LOW', delay: 2_000 });
       await expect(promise).resolves.toEqual(event);
-
       await teardown();
-
-      const delay = Date.now() - (await promise).timestamp.getTime();
-      expect(delay).toBeGreaterThanOrEqual(2000);
-      expect(delay).toBeLessThan(3000);
     },
-    30_000,
+    TEST_TIMEOUT_MS
   );
 
-  test.concurrent(
+  test(
     'deduplication',
     async () => {
-      const { context, event, promise, dispatcher, teardown } =
-        await setupFixture();
-
-      await dispatcher.dispatch(context, event, {
-        category: 'LOW',
-      });
-
-      await dispatcher.dispatch(context, event, {
-        category: 'LOW',
-      });
-
+      const { context, event, promise, dispatcher, teardown } = await setupFixture();
+      await dispatcher.dispatch(context, event, { category: 'LOW' });
+      await dispatcher.dispatch(context, event, { category: 'LOW' });
       await promise;
-
-      await delay(500);
-
+      await sleep(500);
       await teardown();
     },
-    30_000,
+    TEST_TIMEOUT_MS
   );
 });

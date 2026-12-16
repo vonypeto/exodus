@@ -1,0 +1,16 @@
+# Runbook: troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Rollup: `"X" is not exported by …` for an interface/type | SWC emits decorator metadata for a type-only import used in a decorated constructor/method | Change to `import type { X }` |
+| Bundle starts but DI fails / `Nest can't resolve dependencies` with `Object` | Decorator metadata not emitted | Build must use `tsconfig.base.json` (`emitDecoratorMetadata`), as `tools/rollup/service.config.mjs` does |
+| `TypeError: Redlock is not a constructor` in a bundle | CJS default-import interop | Keep `output.interop: 'auto'` in the rollup config |
+| Jest: `Cannot use import statement outside a module` in `node_modules` | ESM-only dependency | Add it to `transformIgnorePatterns` in `jest.config.js` |
+| Jest: `A dynamic import callback was invoked without --experimental-vm-modules` | PGlite (Postgres tests) | `pnpm test:postgres` |
+| First test run hangs ~1 min | `mongodb-memory-server` downloading `mongod` | Wait once; cached in `~/.cache/mongodb-binaries` |
+| `401 invalid or expired token` on account service | Wrong `AUTH_JWKS_URL`/issuer/audience, or auth restarted with an ephemeral key | Set `AUTH_JWT_PRIVATE_KEY`; check the three `AUTH_*` values match |
+| `429 Too Many Requests` on login | Throttling (5 failures / 15 min / identifier) | Wait `Retry-After` seconds or delete `auth:login-failures:<id>` in Redis (dev) |
+| Register returns `503` | Account service unreachable/failed; credential was rolled back | Check `ACCOUNT_SERVICE_URL` and `INTERNAL_API_KEY`; retry |
+| `/accounts/me` lags after register | Projection hasn't processed the event yet | Service falls back to the aggregate; check the projection process is running |
+| `migrations are locked` | A previous run crashed holding the lock | Mongo: delete `_migrations/__lock__`; Postgres: the advisory lock drops with the session |
+| Kafka clients connect then hang | Wrong advertised listener | Host processes use `localhost:919N`; containers use `redpanda-N:9092` |

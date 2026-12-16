@@ -21,7 +21,6 @@
     "kafkajs": "2.2.4",
     "lru-cache": "10.2.2",
     "mongoose": "8.15.1",
-    "nestjs-config-module": "workspace:*",
     "ohash": "1.1.4",
     "p-queue": "^6.6.2",
     "pg": "^8.11.3",

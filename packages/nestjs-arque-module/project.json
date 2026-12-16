@@ -1,5 +1,5 @@
 {
-  "name": "nestjs-arque-module",
+  "name": "@exodus/nestjs-arque-module",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "libs/nestjs-arque-module/src",
   "projectType": "library",
@@ -8,7 +8,9 @@
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "commands": ["oxlint --fix --tsconfig=./tsconfig.json src/"],
+        "commands": [
+          "oxlint --fix --tsconfig=./tsconfig.json src/"
+        ],
         "cwd": "libs/nestjs-arque-module"
       }
     }

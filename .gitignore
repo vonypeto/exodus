@@ -46,3 +46,6 @@ Thumbs.db
 
 .nx/cache
 .nx/workspace-data
+
+# readiness probe file written at startup
+health

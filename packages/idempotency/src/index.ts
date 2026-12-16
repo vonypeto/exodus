@@ -1,9 +1,14 @@
 import Redlock from 'redlock';
-import { Joser } from '@scaleforge/joser';
 
 export type RedisLike = {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, ...args: unknown[]): Promise<unknown>;
+};
+
+/** The two Joser methods this module needs (any Joser version satisfies it). */
+export type SerializerLike = {
+  serialize(value: never): unknown;
+  deserialize(value: never): unknown;
 };
 
 /**
@@ -19,7 +24,7 @@ export type RedisLike = {
 export function idempotency(
   redis: RedisLike,
   redlock: Redlock,
-  joser: Joser,
+  joser: SerializerLike,
   opts?: {
     cacheDuration?: number;
     retryCount?: number;
@@ -37,11 +42,10 @@ export function idempotency(
         retryJitter: (opts?.retryDelay ?? 200) * 0.5,
       },
       async () => {
-        console.log(key);
         const result = await redis.get(key);
 
         if (result) {
-          return <T>joser.deserialize(JSON.parse(result));
+          return <T>joser.deserialize(<never>JSON.parse(result));
         }
 
         const value = await handler();

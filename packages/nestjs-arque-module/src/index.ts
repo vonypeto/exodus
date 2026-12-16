@@ -8,14 +8,16 @@ import {
 } from '@nestjs/common';
 import {
   MongoConfigAdapter,
-  MongoConfigAdapterOptions,
   KafkaStreamAdapter,
-  KafkaStreamAdapterOptions,
   MongoStoreAdapter,
-  MongoStoreAdapterOptions,
   PostgresStoreAdapter,
-  PostgresStoreAdapterOptions,
   PostgresConfigAdapter,
+} from '@exodus/arque';
+import type {
+  MongoConfigAdapterOptions,
+  KafkaStreamAdapterOptions,
+  MongoStoreAdapterOptions,
+  PostgresStoreAdapterOptions,
   PostgresConfigAdapterOptions,
   ConfigAdapter,
   StoreAdapter,

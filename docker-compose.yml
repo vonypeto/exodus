@@ -1,106 +1,84 @@
+# Local development stack.
+#   pnpm infra:up                          infrastructure only (run services with `pnpm nx dev ...`)
+#   docker compose --profile services up   infrastructure + built service images
+#
+# Redpanda exposes two listeners: `internal` for containers (redpanda-N:9092)
+# and `external` for processes on the host (localhost:919N).
+
+x-redpanda: &redpanda
+  image: docker.redpanda.com/redpandadata/redpanda:v24.3.18
+  environment:
+    REDPANDA_AUTO_CREATE_TOPICS: "true"
+
+x-service-env: &service-env
+  NODE_ENV: development
+  KAFKA_BROKERS: redpanda-1:9092,redpanda-2:9092,redpanda-3:9092
+  REDIS_ENDPOINT: redis:6379
+  REDLOCK_REDIS_ENDPOINTS: redis:6379
+  EVENT_STORE_MONGODB_URI: mongodb://mongodb:27017/event_store
+  AUTH_JWT_ISSUER: exodus-auth
+  AUTH_JWT_AUDIENCE: exodus
+  INTERNAL_API_KEY: local-dev-internal-key
+
 services:
   redpanda-1:
-    image: docker.redpanda.com/redpandadata/redpanda:latest
+    <<: *redpanda
     container_name: redpanda-1
-    command:
-      - redpanda
-      - start
-      - --overprovisioned
-      - --smp=1
-      - --memory=512M
-      - --node-id=1
-      - --check=false
-      - --set redpanda.enable_transactions=true
-      - --set redpanda.enable_idempotence=true
-      - --kafka-addr=PLAINTEXT://0.0.0.0:9092
-      - --advertise-kafka-addr=PLAINTEXT://localhost:9192
-      - --rpc-addr=0.0.0.0:33145
-      - --advertise-rpc-addr=redpanda-1:33145
-      - --seeds=redpanda-1:33145,redpanda-2:33146,redpanda-3:33147
-    ports:
-      - "9192:9092"
-      - "9644:9644"
-      - "33145:33145"
-    environment:
-      REDPANDA_AUTO_CREATE_TOPICS: "true"
-    volumes:
-      - redpanda-1-data:/var/lib/redpanda/data
+    command: >-
+      redpanda start --overprovisioned --smp=1 --memory=512M --node-id=1 --check=false
+      --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
+      --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      --advertise-kafka-addr internal://redpanda-1:9092,external://localhost:9192
+      --rpc-addr 0.0.0.0:33145 --advertise-rpc-addr redpanda-1:33145
+      --seeds redpanda-1:33145,redpanda-2:33145,redpanda-3:33145
+    ports: ["9192:19092", "9644:9644"]
+    volumes: [redpanda-1-data:/var/lib/redpanda/data]
 
   redpanda-2:
-    image: docker.redpanda.com/redpandadata/redpanda:latest
+    <<: *redpanda
     container_name: redpanda-2
-    command:
-      - redpanda
-      - start
-      - --overprovisioned
-      - --smp=1
-      - --memory=512M
-      - --node-id=2
-      - --check=false
-      - --set redpanda.enable_transactions=true
-      - --set redpanda.enable_idempotence=true
-      - --kafka-addr=PLAINTEXT://0.0.0.0:9093
-      - --advertise-kafka-addr=PLAINTEXT://localhost:9193
-      - --rpc-addr=0.0.0.0:33146
-      - --advertise-rpc-addr=redpanda-2:33146
-      - --seeds=redpanda-1:33145,redpanda-2:33146,redpanda-3:33147
-    ports:
-      - "9193:9093"
-      - "9645:9644"
-      - "33146:33146"
-    environment:
-      REDPANDA_AUTO_CREATE_TOPICS: "true"
-    volumes:
-      - redpanda-2-data:/var/lib/redpanda/data
+    command: >-
+      redpanda start --overprovisioned --smp=1 --memory=512M --node-id=2 --check=false
+      --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
+      --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      --advertise-kafka-addr internal://redpanda-2:9092,external://localhost:9193
+      --rpc-addr 0.0.0.0:33145 --advertise-rpc-addr redpanda-2:33145
+      --seeds redpanda-1:33145,redpanda-2:33145,redpanda-3:33145
+    ports: ["9193:19092"]
+    volumes: [redpanda-2-data:/var/lib/redpanda/data]
 
   redpanda-3:
-    image: docker.redpanda.com/redpandadata/redpanda:latest
+    <<: *redpanda
     container_name: redpanda-3
-    command:
-      - redpanda
-      - start
-      - --overprovisioned
-      - --smp=1
-      - --memory=512M
-      - --node-id=3
-      - --check=false
-      - --set redpanda.enable_transactions=true
-      - --set redpanda.enable_idempotence=true
-      - --kafka-addr=PLAINTEXT://0.0.0.0:9094
-      - --advertise-kafka-addr=PLAINTEXT://localhost:9194
-      - --rpc-addr=0.0.0.0:33147
-      - --advertise-rpc-addr=redpanda-3:33147
-      - --seeds=redpanda-1:33145,redpanda-2:33146,redpanda-3:33147
-    ports:
-      - "9194:9094"
-      - "9646:9644"
-      - "33147:33147"
-    environment:
-      REDPANDA_AUTO_CREATE_TOPICS: "true"
-    volumes:
-      - redpanda-3-data:/var/lib/redpanda/data
+    command: >-
+      redpanda start --overprovisioned --smp=1 --memory=512M --node-id=3 --check=false
+      --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
+      --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      --advertise-kafka-addr internal://redpanda-3:9092,external://localhost:9194
+      --rpc-addr 0.0.0.0:33145 --advertise-rpc-addr redpanda-3:33145
+      --seeds redpanda-1:33145,redpanda-2:33145,redpanda-3:33145
+    ports: ["9194:19092"]
+    volumes: [redpanda-3-data:/var/lib/redpanda/data]
+
   redis:
     image: redis:7-alpine
     container_name: local-redis
-    ports:
-      - "6380:6379"
-    volumes:
-      - redis_data:/data
+    ports: ["6380:6379"]
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+  mongodb:
+    image: mongo:7
+    container_name: local-mongodb
+    ports: ["27018:27017"]
+    volumes: [mongodb_data:/data/db]
+
+  # Development-only credentials (see .env.postgres); never reuse outside localhost.
   postgres:
     image: postgres:16-alpine
     container_name: local-postgres
-    env_file:
-      - .env.postgres
-    environment:
-      # Defaults if not provided by env_file
-      POSTGRES_USER: ${POSTGRES_USER:-app_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app_password}
-      POSTGRES_DB: ${POSTGRES_DB:-app_db}
-    ports:
-      - "5433:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+    env_file: [.env.postgres]
+    ports: ["5433:5432"]
+    volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app_user -d app_db"]
       interval: 5s
@@ -110,55 +88,66 @@ services:
   adminer:
     image: adminer:4
     container_name: local-adminer
-    depends_on:
-      postgres:
-        condition: service_healthy
-    ports:
-      - "8080:8080"
-    environment:
-      ADMINER_DEFAULT_SERVER: postgres
+    profiles: [tools]
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["8080:8080"]
+    environment: { ADMINER_DEFAULT_SERVER: postgres }
 
-  mongodb:
-    image: mongo:7
-    container_name: local-mongodb
-    ports:
-      - "27018:27017"
-    volumes:
-      - mongodb_data:/data/db
+  # ---- Services (build images first: `pnpm nx run-many -t docker:build`) -------
+  auth:
+    image: exodus/auth:latest
+    profiles: [services]
+    depends_on: [mongodb, redis, redpanda-1]
+    command: ["--mode", "app"]
+    ports: ["3002:3002"]
     environment:
-      MONGO_INITDB_DATABASE: app_db
+      <<: *service-env
+      PORT: "3002"
+      AUTH_MONGODB_URI: mongodb://mongodb:27017/auth
+      ACCOUNT_SERVICE_URL: http://account:3001
 
-  agent:
-    image: exodus/agent:latest
-    container_name: exodus-agent
-    depends_on:
-      postgres:
-        condition: service_healthy
-      mongodb:
-        condition: service_started
-      redis:
-        condition: service_started
-      redpanda-1:
-        condition: service_started
-    ports:
-      - "3000:80"
+  auth-async:
+    image: exodus/auth:latest
+    profiles: [services]
+    depends_on: [auth]
+    command: ["--mode", "async"]
     environment:
-      - NODE_ENV=development
-      - PORT=80
-      - MODE=app
-      - KAFKA_BROKERS=redpanda-1:9092,redpanda-2:9093,redpanda-3:9094
-      - EVENT_STORE_MONGODB_URI=mongodb://mongodb:27017/event_store
-      - EVENT_STORE_POSTGRESQL_URI=postgresql://app_user:app_password@postgres:5432/event_store
-      - AGENT_MONGODB_URI=mongodb://mongodb:27017/agent_db
-      - REDIS_ENDPOINT=redis:6379
-      - DATA_REDIS_ENDPOINT=redis:6379
-      - REDLOCK_REDIS_ENDPOINTS=redis:6379
-    volumes:
-      - ./health:/home/node/app/health
+      <<: *service-env
+      AUTH_MONGODB_URI: mongodb://mongodb:27017/auth
+      ACCOUNT_SERVICE_URL: http://account:3001
+
+  account:
+    image: exodus/account:latest
+    profiles: [services]
+    depends_on: [mongodb, redis, redpanda-1, auth]
+    command: ["--mode", "app"]
+    ports: ["3001:3001"]
+    environment:
+      <<: *service-env
+      PORT: "3001"
+      ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account
+      AUTH_JWKS_URL: http://auth:3002/.well-known/jwks.json
+
+  account-projection:
+    image: exodus/account:latest
+    profiles: [services]
+    depends_on: [account]
+    command: ["--mode", "projection", "--projections", "account"]
+    environment:
+      <<: *service-env
+      ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account
+
+  account-async:
+    image: exodus/account:latest
+    profiles: [services]
+    depends_on: [account]
+    command: ["--mode", "async"]
+    environment:
+      <<: *service-env
+      ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account
 
 volumes:
   postgres_data:
-  redis_data:
   redpanda-1-data:
   redpanda-2-data:
   redpanda-3-data:

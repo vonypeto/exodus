@@ -4,7 +4,7 @@ import { Queue } from 'bullmq';
 import { Producer } from 'kafkajs';
 import { dispatch } from './dispatch';
 import { Tokens } from './tokens';
-import { AsyncEvent, AsyncEventDispatcherModuleOptions } from './types';
+import type { AsyncEvent, AsyncEventDispatcherModuleOptions } from './types';
 
 export class AsyncEventDispatcherService {
   constructor(
