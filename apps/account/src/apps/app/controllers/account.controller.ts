@@ -57,21 +57,21 @@ export class AccountController {
     @Param('id', ParseObjectIdPipe) id: ObjectId,
     @Body() input: ChangeStatusDto
   ): Promise<Account> {
-    const { account, changed } = await this.accounts.changeStatus(id, input.status, input.reason);
+    const { account } = await this.accounts.changeStatus(id, input.status, input.reason);
 
-    // Auth reacts by disabling sign-in and revoking sessions (or re-enabling).
-    if (changed) {
-      await this.dispatcher.dispatch<AccountStatusChangedAsyncEvent>(
-        [...AccountAsyncEventTargets[AccountAsyncEventType.StatusChanged]],
-        {
-          id: ObjectId.generate(),
-          type: AccountAsyncEventType.StatusChanged,
-          payload: { account: id, status: input.status, reason: input.reason },
-          timestamp: new Date(),
-        },
-        { category: 'HIGH' }
-      );
-    }
+    // Auth disables sign-in and revokes sessions (or re-enables). Sent even when the
+    // status did not change: auth's handling is idempotent, and repeating the request
+    // re-sends an event whose earlier dispatch failed.
+    await this.dispatcher.dispatch<AccountStatusChangedAsyncEvent>(
+      [...AccountAsyncEventTargets[AccountAsyncEventType.StatusChanged]],
+      {
+        id: ObjectId.generate(),
+        type: AccountAsyncEventType.StatusChanged,
+        payload: { account: id, status: account.status, reason: input.reason },
+        timestamp: new Date(),
+      },
+      { category: 'HIGH' }
+    );
     return account;
   }
 

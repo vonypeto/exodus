@@ -96,59 +96,40 @@ export class AsyncEventModule
     });
   }
 
-
   /**
    * Handles one Kafka message (called by `consumer.run`; public for tests).
-   * At-least-once: if the handler throws, the error propagates so KafkaJS retries
-   * and the offset is not committed, and the deduplication key is released so the
-   * retry is not mistaken for a duplicate. Handlers that want to skip a message
-   * (e.g. a permanent conflict) catch the error and return.
+   *
+   * At-least-once: if the handler throws, the error propagates, KafkaJS retries
+   * and the offset is not committed. An event is marked as handled (deduplication)
+   * only after its handler succeeds, so a crash mid-handler never blocks the retry.
+   * A handler that keeps throwing stops its consumer (KafkaJS restarts it and
+   * retries from the same offset), so handlers catch permanent errors and return.
    */
   async handleMessage(message: KafkaMessage, heartbeat: () => Promise<void>): Promise<void> {
-    let deduplicationKey: string | null = null;
+    const id = <Buffer>message.headers['id'];
+    const type = message.headers['type'].toString('utf8');
 
-    if (
-      !['development', 'staging', 'production'].includes(
-        process.env['NODE_ENV']
-      )
-    ) {
-      const id = <Buffer>message.headers['id'];
-      const type = message.headers['type'].toString('utf8');
+    const registered = this.handlers.get(type);
 
-      const handler = this.handlers.get(type);
+    if (!registered) {
+      this.options.logger?.warn('handler does not exist', { event: type });
 
-      if (!handler) {
-        this.options.logger?.warn('handler does not exist', {
-          event: type,
-        });
+      return;
+    }
 
-        return;
-      }
+    const deduplication = registered.opts.deduplication;
+    const deduplicationKey =
+      deduplication && this.redis
+        ? `async-event:${this.options.context}:${type}:${id.toString('hex')}`
+        : null;
 
-      if (handler.opts.deduplication && this.redis) {
-        const key = `async-event:${
-          this.options.context
-        }:${type}:${id.toString('hex')}`;
+    if (deduplicationKey && (await this.redis.exists(deduplicationKey))) {
+      this.options.logger?.warn('event already handled', {
+        event: type,
+        id: ObjectId.from(id).toString(),
+      });
 
-        const result = await this.redis.set(
-          key,
-          '1',
-          'PX',
-          handler.opts.deduplication.ttl,
-          'NX'
-        );
-
-        if (result === null) {
-          this.options.logger?.error('event is a duplicate', {
-            event: type,
-            id: ObjectId.from(id).toString(),
-          });
-
-          return;
-        }
-
-        deduplicationKey = key;
-      }
+      return;
     }
 
     let event: AsyncEvent;
@@ -216,9 +197,11 @@ export class AsyncEventModule
         }
       );
 
-      if (deduplicationKey) await this.redis?.del(deduplicationKey);
-
       throw error;
+    }
+
+    if (deduplicationKey) {
+      await this.redis.set(deduplicationKey, '1', 'PX', deduplication.ttl);
     }
 
     if (this.options.onAsyncEventProcessed) {

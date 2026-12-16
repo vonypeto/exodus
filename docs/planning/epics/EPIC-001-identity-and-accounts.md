@@ -48,7 +48,8 @@
 **Acceptance criteria**
 
 1. **Given** `MemberRegistered` **When** the account consumer handles it **Then** the account is created once and
-   `AccountCreated` is dispatched; a redelivery creates nothing and dispatches nothing; another identity on the
+   `AccountCreated` (event id = account id) is dispatched; a redelivery creates nothing and re-sends the same
+   `AccountCreated`, so a failed dispatch is not lost and the welcome flow runs once; another identity on the
    same id is logged and skipped.
 2. **Given** a member token **When** I `GET /accounts/me` once the account consumer has handled
    `MemberRegistered` **Then** I see my account, even before the projection has caught up (before the consumer
@@ -68,7 +69,8 @@
 **Acceptance criteria**
 
 1. **Given** an admin **When** they `PATCH /accounts/:id/status` to `SUSPENDED` **Then** `AccountStatusChanged`
-   is dispatched once; setting the same status again dispatches nothing; a member gets `403`.
+   is dispatched; setting the same status again re-sends it (heals a failed dispatch; auth's handling is
+   idempotent); a member gets `403`.
 2. **Given** `AccountStatusChanged(SUSPENDED)` **When** auth consumes it **Then** the credential is disabled and every
    session is revoked; replaying the event changes nothing more; `ACTIVE` re-enables sign-in.
 

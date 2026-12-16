@@ -7,7 +7,6 @@ import {
   AuthAsyncEventType,
 } from '@exodus/common';
 import type { AccountCreatedAsyncEvent, MemberRegisteredAsyncEvent } from '@exodus/common';
-import { ObjectId } from '@exodus/object-id';
 import { AccountService } from '../../features/account/account.service';
 
 const DEDUPLICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -44,12 +43,13 @@ export class AccountAsyncEventService {
       throw error;
     }
 
-    // A redelivered event must not start the welcome flow twice.
-    if (!result.created) return;
+    // Dispatched on every delivery (not only when `created`), so a failed dispatch is
+    // retried with the event. The event id is the account id, so the AccountCreated
+    // handler's deduplication runs the welcome flow once per account.
     await this.dispatcher.dispatch<AccountCreatedAsyncEvent>(
       [...AccountAsyncEventTargets[AccountAsyncEventType.Created]],
       {
-        id: ObjectId.generate(),
+        id,
         type: AccountAsyncEventType.Created,
         payload: { account: id, email: result.account.email, username: result.account.username },
         timestamp: new Date(),

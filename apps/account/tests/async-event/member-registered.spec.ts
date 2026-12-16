@@ -28,9 +28,10 @@ describe('MemberRegistered', () => {
 
       const account = await module.get(AccountQueryService).findById(event.payload.account);
       expect(account).toMatchObject({ email: event.payload.email, username: event.payload.username });
+      // The event id is the account id, so the welcome flow is deduplicated per account.
       expect(dispatch).toHaveBeenCalledWith(
         [AsyncEventContexts.Account],
-        expect.objectContaining({ type: AccountAsyncEventType.Created }),
+        expect.objectContaining({ id: event.payload.account, type: AccountAsyncEventType.Created }),
         expect.anything()
       );
     } finally {
@@ -38,17 +39,23 @@ describe('MemberRegistered', () => {
     }
   });
 
-  test.concurrent('a redelivered event creates nothing new and dispatches nothing', async () => {
+  test.concurrent('a redelivery creates nothing new and re-sends the same AccountCreated (a failed dispatch is not lost)', async () => {
     const { module, dispatch, teardown } = await setupFixture();
     try {
       const event = generateMemberRegisteredEvent();
       const consumer = module.get(AccountAsyncEventService);
-      await consumer.handleMemberRegisteredAsyncEvent(event);
-      dispatch.mockClear();
+      dispatch.mockRejectedValueOnce(new Error('kafka unavailable'));
+      await expect(consumer.handleMemberRegisteredAsyncEvent(event)).rejects.toThrow('kafka unavailable');
 
       await consumer.handleMemberRegisteredAsyncEvent(event);
 
-      expect(dispatch).not.toHaveBeenCalled();
+      expect(dispatch).toHaveBeenLastCalledWith(
+        [AsyncEventContexts.Account],
+        expect.objectContaining({ id: event.payload.account, type: AccountAsyncEventType.Created }),
+        expect.anything()
+      );
+      const account = await module.get(AccountQueryService).findById(event.payload.account);
+      expect(account?.email).toBe(event.payload.email);
     } finally {
       await teardown();
     }

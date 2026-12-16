@@ -26,13 +26,13 @@ function toMessage(event: AsyncEvent): KafkaMessage {
   };
 }
 
-/** Just enough of ioredis for `SET … PX … NX` and `DEL`. */
+/** Just enough of ioredis for `EXISTS` and `SET … PX`. */
 function fakeRedis() {
   const keys = new Set<string>();
   return {
     keys,
-    set: async (key: string) => (keys.has(key) ? null : (keys.add(key), 'OK')),
-    del: async (key: string) => Number(keys.delete(key)),
+    exists: async (key: string) => Number(keys.has(key)),
+    set: async (key: string) => (keys.add(key), 'OK'),
   };
 }
 
@@ -72,7 +72,7 @@ describe('dispatch', () => {
 });
 
 describe('AsyncEventModule.handleMessage (at-least-once)', () => {
-  test('a failing handler rejects (no commit) and the redelivery is handled, not dropped as a duplicate', async () => {
+  test('a failing handler rejects (no commit), is not marked handled, and the redelivery is handled', async () => {
     const handler = jest.fn().mockRejectedValueOnce(new Error('database blip')).mockResolvedValue(undefined);
     const { consumerModule, redis } = setupConsumer(handler);
     const message = toMessage(generateEvent());
@@ -84,16 +84,25 @@ describe('AsyncEventModule.handleMessage (at-least-once)', () => {
     expect(handler).toHaveBeenCalledTimes(2);
   });
 
-  test('a delivered-twice event is handled once', async () => {
-    const handler = jest.fn().mockResolvedValue(undefined);
-    const { consumerModule } = setupConsumer(handler);
-    const message = toMessage(generateEvent());
+  test.each(['test', 'development', 'production'])(
+    'a delivered-twice event is handled once (NODE_ENV=%s)',
+    async (nodeEnv) => {
+      const previous = process.env['NODE_ENV'];
+      process.env['NODE_ENV'] = nodeEnv;
+      try {
+        const handler = jest.fn().mockResolvedValue(undefined);
+        const { consumerModule } = setupConsumer(handler);
+        const message = toMessage(generateEvent());
 
-    await consumerModule.handleMessage(message, noop);
-    await consumerModule.handleMessage(message, noop);
+        await consumerModule.handleMessage(message, noop);
+        await consumerModule.handleMessage(message, noop);
 
-    expect(handler).toHaveBeenCalledTimes(1);
-  });
+        expect(handler).toHaveBeenCalledTimes(1);
+      } finally {
+        process.env['NODE_ENV'] = previous;
+      }
+    }
+  );
 
   test('a malformed message is skipped instead of blocking the partition', async () => {
     const handler = jest.fn();

@@ -41,13 +41,20 @@ internal-only route, and (to be safe under load) a circuit breaker.
 - Delivery guarantees this relies on (`@exodus/async-event-module`, fixed with this decision; tests in
   `packages/async-event-module/src/delivery.spec.ts`):
   - `dispatch()` rejects when Kafka rejects, so callers can compensate (it used to log and resolve).
-  - A consumer handler that throws is retried: the offset is not committed and the deduplication key is
-    released (it used to log and commit, which lost the event). A handler that wants to skip a message
-    catches the error and returns, as the `MemberRegistered` handler does for a reused id.
-- Known gaps (dual write, until a transactional outbox exists; see ADR 0002 follow-ups):
-  - If Kafka stores the event but the publish call still fails (timeout), auth rolls back while the account
-    is created later. Re-registering gets a new id; the projection then rejects the second account's read-model
-    row on the unique email index, so the first account is left as an orphan to clean up.
-  - `PATCH /accounts/:id/status` changes the aggregate before dispatching `AccountStatusChanged`; if the
-    dispatch fails the admin gets a `500` and auth is not told. Setting the same status again does not
-    re-dispatch, so the runbook step is to set another status and back.
+  - A consumer handler that throws is retried: the offset is not committed (it used to log and commit,
+    which lost the event). Deduplication runs in every environment (it used to run only outside
+    development, staging and production) and marks an event handled only after its handler succeeds, so a
+    crash mid-handler never blocks the retry.
+  - A handler that keeps throwing stops its consumer: KafkaJS retries about 30 s, then restarts the consumer
+    from the same offset, again and again (each restart rebalances the group). So a handler catches errors
+    that can never succeed, logs them and returns, as the `MemberRegistered` handler does for a reused id.
+- Re-sending instead of losing:
+  - `PATCH /accounts/:id/status` dispatches `AccountStatusChanged` even when the status did not change, so
+    repeating the request re-sends an event whose dispatch failed (auth's handling is idempotent).
+  - The `MemberRegistered` handler dispatches `AccountCreated` on every delivery, with the account id as the
+    event id, so a failed dispatch is retried with the event and the welcome flow still runs once per account.
+- Known gap (dual write, until a transactional outbox exists; see ADR 0002 follow-ups): if Kafka stores
+  `MemberRegistered` but the publish call still fails (timeout), auth rolls back while the account is created
+  later. Re-registering gets a new id; the projection skips the second account's read-model row on the unique
+  email index, so the admin list shows the orphan instead. `GET /accounts/me` still works (it falls back to the
+  aggregate). Clean up the orphan by its id.

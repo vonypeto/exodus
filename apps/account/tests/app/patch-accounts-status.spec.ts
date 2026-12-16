@@ -39,7 +39,7 @@ describe('PATCH /accounts/:id/status', () => {
     }
   });
 
-  test.concurrent('setting the current status again dispatches nothing', async () => {
+  test.concurrent('setting the current status again re-sends AccountStatusChanged (heals a failed dispatch)', async () => {
     const { request, dispatch, accountId, adminToken, teardown } = await setupLocalFixture();
     try {
       await request
@@ -48,7 +48,14 @@ describe('PATCH /accounts/:id/status', () => {
         .send({ status: AccountStatus.ACTIVE })
         .expect(200);
 
-      expect(dispatch).not.toHaveBeenCalled();
+      expect(dispatch).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          type: AccountAsyncEventType.StatusChanged,
+          payload: expect.objectContaining({ status: AccountStatus.ACTIVE }),
+        }),
+        expect.anything()
+      );
     } finally {
       await teardown();
     }

@@ -48,7 +48,8 @@ stories with acceptance criteria, technical analysis). Find or write the story b
 4. **Event type ids are permanent once deployed.** Never renumber or reuse a deployed `EventType` value; add a
    new event type and keep handling the old one until no stored event uses it.
 5. **Handlers must be idempotent.** Kafka delivers at least once; projections may replay. In an async-event
-   handler, throwing means "retry this event"; to skip a message that can never succeed, catch, log and return.
+   handler, throwing means "retry this event" and a handler that keeps throwing stops its consumer, so catch,
+   log and return for errors that can never succeed (ADR 0009).
 6. **`import type` for type-only imports used in decorated constructors/methods.** SWC emits decorator
    metadata; a non-type import of an interface breaks the Rollup bundle (see `docs/runbooks/troubleshooting.md`).
 7. **Migrations are immutable and timestamped.** Add a new file; never edit an applied one. Keep Postgres
