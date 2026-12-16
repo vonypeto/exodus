@@ -1,0 +1,87 @@
+{
+  "name": "@exodus/report",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/report/src",
+  "projectType": "application",
+  "tags": [
+    "type:app",
+    "scope:report"
+  ],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": [
+        "{workspaceRoot}/dist/report"
+      ],
+      "options": {
+        "command": "rollup -c apps/report/rollup.config.mjs"
+      }
+    },
+    "dev": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "options": {
+        "command": "nodemon --watch apps/report/src --watch packages --ext ts --exec \"node --env-file=.env -r @swc-node/register -r tsconfig-paths/register apps/report/src/main.ts --mode app\""
+      }
+    },
+    "dev:projection": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "options": {
+        "command": "nodemon --watch apps/report/src --watch packages --ext ts --exec \"node --env-file=.env -r @swc-node/register -r tsconfig-paths/register apps/report/src/main.ts --mode projection --projections account\""
+      }
+    },
+    "start": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "build"
+      ],
+      "options": {
+        "command": "node --enable-source-maps dist/report/main.js --mode app"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "jest apps/report"
+      }
+    },
+    "docker:build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "docker build --target service --build-arg APP=report -t exodus/report:latest ."
+      }
+    },
+    "deploy:helm": {
+      "executor": "nx:run-commands",
+      "configurations": {
+        "development": {
+          "command": "helm dependency build apps/report/helm >/dev/null && helm upgrade --install report apps/report/helm --kube-context exodus-development -n ${NAMESPACE:-exodus} --create-namespace --set environment=development --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-report} --atomic --wait --timeout 10m"
+        },
+        "staging": {
+          "command": "helm dependency build apps/report/helm >/dev/null && helm upgrade --install report apps/report/helm --kube-context exodus-staging -n ${NAMESPACE:-exodus} --create-namespace --set environment=staging --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-report} --atomic --wait --timeout 10m"
+        },
+        "production": {
+          "command": "helm dependency build apps/report/helm >/dev/null && helm upgrade --install report apps/report/helm --kube-context exodus-production -n ${NAMESPACE:-exodus} --create-namespace --set environment=production --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-report} --atomic --wait --timeout 10m"
+        }
+      },
+      "dependsOn": [
+        {
+          "projects": [
+            "@exodus/migration"
+          ],
+          "target": "deploy:helm",
+          "params": "forward"
+        }
+      ],
+      "defaultConfiguration": "development"
+    },
+    "dev:asyncevent": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "options": {
+        "command": "nodemon --watch apps/report/src --watch packages --ext ts --exec \"node --env-file=.env -r @swc-node/register -r tsconfig-paths/register apps/report/src/main.ts --mode asyncevent\""
+      }
+    }
+  }
+}

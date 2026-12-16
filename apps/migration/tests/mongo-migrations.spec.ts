@@ -15,6 +15,7 @@ describe('MongoDB migrations', () => {
     server = await MongoMemoryServer.create();
     process.env['AUTH_MONGODB_URI'] = server.getUri('auth');
     process.env['ACCOUNT_MONGODB_URI'] = server.getUri('account');
+    process.env['REPORT_MONGODB_URI'] = server.getUri('report');
     store = await MongoMigrationStore.connect(server.getUri('migrations'));
     context = new EnvMigrationContext(() => undefined);
     runner = new MigrationRunner(path.resolve(__dirname, '../migrations/mongo'), store, context);

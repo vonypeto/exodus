@@ -19,11 +19,11 @@ Constraints: Node ≥ 24 (LTS), TypeScript, NestJS 11, Nx + pnpm, Kafka-compatib
 ```mermaid
 flowchart LR
     User(["End user / client app"])
-    Admin(["Admin"])
-    Exodus["Exodus platform<br/>(auth + account services)"]
+    Admin(["Admin (backoffice)"])
+    Exodus["Exodus platform<br/>(web app + auth, account, report services)"]
     Infra[("MongoDB · PostgreSQL · Redpanda · Redis")]
     User -->|"register, login, profile"| Exodus
-    Admin -->|"list / suspend accounts"| Exodus
+    Admin -->|"manage accounts, reports, audit log"| Exodus
     Exodus --> Infra
 ```
 
@@ -31,7 +31,8 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    Client(["Client"])
+    Browser(["Browser"])
+    Web["apps/web · nginx<br/>SPA, /config.json, /api/* forwarding"]
 
     subgraph auth["apps/auth"]
         AuthApp["auth · app mode<br/>REST /auth/*, /.well-known/jwks.json"]
@@ -39,25 +40,37 @@ flowchart TB
     end
 
     subgraph account["apps/account"]
-        AccApp["account · app mode<br/>REST /accounts/* (register, admin create)"]
+        AccApp["account · app mode<br/>REST /accounts/* (register, admin CRUD)"]
         AccProj["account · projection mode<br/>broker + events -> read model"]
         AccAsync["account · asyncevent mode<br/>AccountCreated side effects"]
     end
 
-    Mongo[("MongoDB<br/>auth db · account db · event store")]
+    subgraph report["apps/report"]
+        RepApp["report · app mode<br/>REST /reports/* (admin)"]
+        RepProj["report · projection mode<br/>account events -> report_accounts"]
+        RepAsync["report · asyncevent mode<br/>AuditLogged -> audit_logs"]
+    end
+
+    Mongo[("MongoDB<br/>auth · account · report dbs · event store")]
     Kafka[["Redpanda<br/>exodus.main · projection streams · async-event-*"]]
     Redis[("Redis<br/>throttling · locks · delayed events")]
 
-    Client -->|"HTTPS (login)"| AuthApp
-    Client -->|"HTTPS (register, Bearer)"| AccApp
+    Browser -->|"HTTPS"| Web
+    Web -->|"/api/auth"| AuthApp
+    Web -->|"/api/account (Bearer)"| AccApp
+    Web -->|"/api/report (Bearer)"| RepApp
     AccApp -.->|"verify JWT via JWKS"| AuthApp
+    RepApp -.->|"verify JWT via JWKS"| AuthApp
     AuthApp --> Mongo
     AuthApp --> Redis
     AccApp -->|"events (Arque)"| Mongo
-    AccApp -->|"stream + AccountCreated"| Kafka
+    AccApp -->|"stream + AccountCreated + AuditLogged"| Kafka
     Kafka --> AccProj --> Mongo
     Kafka --> AccAsync
     Kafka --> AuthProj --> Mongo
+    Kafka --> RepProj --> Mongo
+    Kafka --> RepAsync --> Mongo
+    RepApp --> Mongo
 ```
 
 ## 4. Building blocks (C4 L3 — inside a service)
@@ -93,8 +106,8 @@ Services never call each other over HTTP. Which mechanism to use (ADR 0009):
 | Need | Mechanism |
 |---|---|
 | Create or change state | Command on an aggregate |
-| State another service must own | Projection of the owner's domain events (auth credentials) |
-| Side effects after the fact | Async event (welcome email, CRM, analytics) |
+| State another service must own | Projection of the owner's domain events (auth credentials, report read model) |
+| Side effects after the fact | Async event (welcome email, CRM, analytics, audit log: ADR 0010) |
 
 ## 5. Runtime views
 
@@ -143,12 +156,41 @@ sequenceDiagram
     AP->>DB: credential DISABLED, revoke all sessions
 ```
 
+`DELETE /accounts/:id` is the same flow with status `DELETED` (soft delete).
+
+### Backoffice change → audit log and report (ADR 0010)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin
+    participant W as web (nginx)
+    participant AC as account app
+    participant ES as event store + stream
+    participant RP as report projection
+    participant K as Kafka async-event-report
+    participant RA as report asyncevent
+    participant R as report app
+
+    Admin->>W: PATCH /api/account/accounts/:id/status
+    W->>AC: PATCH /accounts/:id/status (Bearer)
+    AC->>ES: MemberAccountStatusChanged
+    AC->>K: AuditLogged {actor, action, target, changes} (failure logged, not returned)
+    AC-->>Admin: 200 account
+    ES-->>RP: routed by account's broker: update report_accounts
+    K->>RA: store in audit_logs (idempotent on event id)
+    Admin->>W: GET /api/report/reports/audit
+    W->>R: GET /reports/audit
+    R-->>Admin: newest entries first
+```
+
 ## 6. Deployment view
 
 One Docker image per service, built from the root `Dockerfile` (`--target service --build-arg APP=<service>`;
-`--target migration` for migrations) and deployed as several workloads with different args. Helm charts:
-`apps/{auth,account,migration}/helm`, sharing the library chart `deploy/helm/exodus-lib`; a throw-away test
-cluster setup is in `deploy/k8s/test/` (`deploy.sh`), and `tools/e2e/smoke.sh` checks a running stack.
+`--target migration` for migrations, `--target web` for the nginx web image) and deployed as several workloads
+with different args. Helm charts: `apps/{auth,account,report,web,migration}/helm`, sharing the library chart
+`deploy/helm/exodus-lib`; a throw-away test cluster setup is in `deploy/k8s/test/` (`deploy.sh`), and
+`tools/e2e/smoke.sh` checks a running stack.
 
 | Workload | Command | Scale |
 |---|---|---|
@@ -157,6 +199,10 @@ cluster setup is in `deploy/k8s/test/` (`deploy.sh`), and `tools/e2e/smoke.sh` c
 | `account` | `--mode app` | horizontally |
 | `account-projection` | `--mode projection --projections account` | ≤ partitions of its stream |
 | `account-asyncevent` | `--mode asyncevent` | ≤ partitions of `async-event-account` |
+| `report` | `--mode app` | horizontally |
+| `report-projection` | `--mode projection --projections account` | ≤ partitions of its stream |
+| `report-asyncevent` | `--mode asyncevent` | ≤ partitions of `async-event-report` |
+| `web` | nginx (static files, `/api/*` forwarding) | horizontally |
 | `migration` | `up --driver mongo` (migration image) | one-off job per deploy, before the services |
 
 ## 7. Cross-cutting concepts
@@ -177,3 +223,5 @@ cluster setup is in `deploy/k8s/test/` (`deploy.sh`), and `tools/e2e/smoke.sh` c
 | Credentials are created asynchronously after register | Login may `401` briefly; the auth projection is idempotent on id |
 | Uniqueness checked against the read model | Concurrent duplicates possible; upgrade: reservation collection (ADR 0009) |
 | Password hash in the immutable event store | Hash only, internal Kafka, only auth reads it (ADR 0003) |
+| Audit log is best-effort (a failed `AuditLogged` dispatch is only logged) | Follow-up if audits must be complete: transactional outbox (ADR 0010) |
+| Web tokens in `sessionStorage` are readable by any XSS | Upgrade: backend-for-frontend with an `httpOnly` refresh cookie ([frontend.md](../guides/frontend.md)) |

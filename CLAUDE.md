@@ -14,6 +14,9 @@
   - `validate-change` — builder self-check → `code-reviewer` sub-agent → QA with real-run proof
     (`docs/guides/validation.md`); run it before saying work is done and report what is unverified.
   - `handover` — write a handover note and keep `docs/` in sync at the end of a session.
+  - External (skills.sh, pinned in `skills-lock.json`), for `apps/web`: `vercel-react-best-practices`
+    (React performance), `frontend-design` (visual direction), `shadcn` (components); also `skill-creator`,
+    `find-skills`.
 - **Sub-agents** (`.claude/agents/`): `code-reviewer` (independent review of a diff),
   `docs-writer` (updates docs/ADRs/handover from a change).
 - **Permissions** (`.claude/settings.json`): common read-only and test commands are pre-allowed;

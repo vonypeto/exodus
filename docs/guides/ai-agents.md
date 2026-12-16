@@ -52,6 +52,11 @@ Installed here (pinned in `skills-lock.json`), reviewed on 2026-12-16:
 |---|---|---|
 | `skill-creator` | `anthropics/skills` | Instructions + optional Python eval scripts. `run_eval.py`/`run_loop.py`/`improve_description.py` call `claude -p` (uses your Claude Code login and usage); the eval viewer stops whatever process holds its local port. Nothing runs unless you start an eval. |
 | `find-skills` | `vercel-labs/skills` | Instructions only. Its "install globally with `-y`" step conflicts with our policy — install per project and review first. |
+| `vercel-react-best-practices` | `vercel-labs/agent-skills` | Instructions only: React performance rules (re-renders, data fetching, bundle size) for `apps/web`. Skip its Next.js-only rules (no server components here). |
+| `frontend-design` | `anthropics/skills` | Instructions only: visual direction for new screens, so the UI does not look templated. |
+| `shadcn` | `shadcn-ui/ui` | Docs and rules for shadcn/ui components (`src/components/ui`). `scripts/showcase-coverage.mjs` only reads local files. Its allowed tools run `npx shadcn@latest`, which downloads the CLI: review what it would change. |
+
+Frontend work uses these three; see [frontend.md](frontend.md#agent-skills-for-frontend-work).
 
 ## Writing a new project skill
 

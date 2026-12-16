@@ -11,7 +11,7 @@ env:
   NODE_ENV: production
 
 # Secret settings: MIGRATION_MONGODB_URI (where applied migrations are recorded) and every
-# database URI the migrations use (AUTH_MONGODB_URI, ACCOUNT_MONGODB_URI, *_POSTGRES_URI).
+# database URI the migrations use (AUTH_MONGODB_URI, ACCOUNT_MONGODB_URI, REPORT_MONGODB_URI, *_POSTGRES_URI).
 existingSecret: migration-secrets
 
 backoffLimit: 2

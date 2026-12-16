@@ -1,0 +1,10 @@
+apiVersion: v2
+name: web
+description: exodus web app (static files on nginx; forwards /api/* to the auth and account Services)
+type: application
+version: 0.1.0
+appVersion: "latest"
+dependencies:
+  - name: exodus-lib
+    version: 0.1.0
+    repository: file://../../../deploy/helm/exodus-lib

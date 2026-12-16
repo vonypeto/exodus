@@ -9,7 +9,7 @@ on:
     inputs:
       services:
         description: Space-separated services (migrations always run first)
-        default: auth account
+        default: auth account report web
 
 permissions:
   id-token: write   # cloud login (OIDC) in deploy.yaml
@@ -36,5 +36,5 @@ jobs:
       environment: development
       version: ${{ needs.version.outputs.version }}
       ref: ${{ github.sha }}
-      services: ${{ inputs.services || 'auth account' }}
+      services: ${{ inputs.services || 'auth account report web' }}
     secrets: inherit

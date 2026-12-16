@@ -1,0 +1,61 @@
+{
+  "name": "@exodus/web",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/web/src",
+  "projectType": "application",
+  "tags": [
+    "type:app",
+    "scope:web"
+  ],
+  "targets": {
+    "dev": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "options": {
+        "command": "vite --config apps/web/vite.config.ts"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": [
+        "{workspaceRoot}/dist/web"
+      ],
+      "options": {
+        "command": "vite build --config apps/web/vite.config.ts"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config apps/web/vite.config.ts"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc -p apps/web/tsconfig.json --noEmit"
+      }
+    },
+    "docker:build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "docker build --target web -t exodus/web:latest ."
+      }
+    },
+    "deploy:helm": {
+      "executor": "nx:run-commands",
+      "configurations": {
+        "development": {
+          "command": "helm dependency build apps/web/helm >/dev/null && helm upgrade --install web apps/web/helm --kube-context exodus-development -n ${NAMESPACE:-exodus} --create-namespace --set environment=development --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-web} --atomic --wait --timeout 10m"
+        },
+        "staging": {
+          "command": "helm dependency build apps/web/helm >/dev/null && helm upgrade --install web apps/web/helm --kube-context exodus-staging -n ${NAMESPACE:-exodus} --create-namespace --set environment=staging --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-web} --atomic --wait --timeout 10m"
+        },
+        "production": {
+          "command": "helm dependency build apps/web/helm >/dev/null && helm upgrade --install web apps/web/helm --kube-context exodus-production -n ${NAMESPACE:-exodus} --create-namespace --set environment=production --set image.tag=${APP_VERSION:?set APP_VERSION} ${IMAGE_REGISTRY:+--set image.repository=$IMAGE_REGISTRY/exodus-web} --atomic --wait --timeout 10m"
+        }
+      },
+      "defaultConfiguration": "development"
+    }
+  }
+}

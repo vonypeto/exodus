@@ -1,0 +1,42 @@
+# Rendered at container start by the nginx image (envsubst): AUTH_URL, ACCOUNT_URL, REPORT_URL, FEATURE_FLAGS.
+server {
+  listen 8080;
+  root /usr/share/nginx/html;
+
+  # Same paths as `vite` dev: the browser only ever talks to this origin (no CORS).
+  location /api/auth/ {
+    proxy_pass ${AUTH_URL}/;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+  location /api/account/ {
+    proxy_pass ${ACCOUNT_URL}/;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+  location /api/report/ {
+    proxy_pass ${REPORT_URL}/;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+
+  # Runtime config: one image for every environment.
+  location = /config.json {
+    default_type application/json;
+    add_header Cache-Control "no-store";
+    return 200 '{"featureFlags":"${FEATURE_FLAGS}"}';
+  }
+
+  location = /health {
+    default_type text/plain;
+    return 200 'ok';
+  }
+
+  # Hashed assets are immutable; index.html is never cached.
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+  }
+  location / {
+    add_header Cache-Control "no-cache";
+    add_header X-Content-Type-Options "nosniff";
+    add_header Referrer-Policy "strict-origin-when-cross-origin";
+    try_files $uri /index.html;
+  }
+}

@@ -79,10 +79,12 @@ export class AccountService {
     }
   }
 
+  /** Only the fields present are changed (`undefined` means "not sent"). */
   async updateProfile(id: ObjectId, profile: AccountProfile): Promise<Account> {
+    const changes = Object.fromEntries(Object.entries(profile).filter(([, value]) => value !== undefined));
     const aggregate = await this.aggregates.load(id.buffer);
     await aggregate.process(
-      { type: AccountCommand.UpdateProfile, args: [profile] },
+      { type: AccountCommand.UpdateProfile, args: [changes] },
       id.buffer
     );
     return { id, ...aggregate.state };
@@ -147,17 +149,21 @@ export class AccountService {
     }
   }
 
-  /** Setting the current status again changes nothing (no event). */
-  async changeStatus(id: ObjectId, status: AccountStatus, reason?: string): Promise<Account> {
+  /** Setting the current status again changes nothing (no event, `changed: false`). */
+  async changeStatus(
+    id: ObjectId,
+    status: AccountStatus,
+    reason?: string
+  ): Promise<{ account: Account; changed: boolean }> {
     const aggregate = await this.aggregates.load(id.buffer);
     if (aggregate.version > 0 && aggregate.state.status === status) {
-      return { id, ...aggregate.state };
+      return { account: { id, ...aggregate.state }, changed: false };
     }
 
     await aggregate.process(
       { type: AccountCommand.ChangeStatus, args: [{ status, reason }] },
       id.buffer
     );
-    return { id, ...aggregate.state };
+    return { account: { id, ...aggregate.state }, changed: true };
   }
 }

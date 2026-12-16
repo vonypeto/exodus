@@ -43,7 +43,10 @@ Pick the proofs that match the change (table in `docs/guides/validation.md`):
   temporary copy of the skipped spec, run with `NODE_OPTIONS=--experimental-vm-modules`, delete the copy),
 - bootstrap/DI/build changes: `pnpm nx build @exodus/<svc>`, boot `dist/<svc>/main.js`, call `/health` and a
   real route,
-- cross-service flows, Docker/Helm changes: `pnpm docker:up` (or `pnpm deploy:k8s:test <svc>`) then `pnpm test:e2e`,
+- web changes: `pnpm nx test @exodus/web` (not part of `pnpm test`), `pnpm nx build @exodus/web`, then the page in
+  a browser against running services, with its feature flag on and off,
+- cross-service flows, Docker/Helm changes: `pnpm docker:up` (or `pnpm deploy:k8s:test <svc>`) then `pnpm test:e2e`
+  (with `ADMIN_PASSWORD`, `REPORT_URL`, `WEB_URL` for the backoffice checks),
 - docs: Mermaid diagrams still render.
 
 ## 5. Report

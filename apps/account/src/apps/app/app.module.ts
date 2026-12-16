@@ -15,6 +15,7 @@ import {
 import { AccountModule } from '../../features/account/account.module';
 import { AccountConfigKeys, SERVICE_NAME } from '../../libs/config';
 import { AccountController } from './controllers/account.controller';
+import { AdminBootstrapService } from './admin-bootstrap.service';
 import { DataloaderService } from './dataloader.service';
 
 /** `--mode app`: HTTP API. Controllers dispatch async events for side effects after use cases. */
@@ -35,6 +36,6 @@ import { DataloaderService } from './dataloader.service';
     AccountModule,
   ],
   controllers: [HealthController, AccountController],
-  providers: [AllExceptionsFilterProvider, DataloaderService],
+  providers: [AllExceptionsFilterProvider, DataloaderService, AdminBootstrapService],
 })
 export class AppModule {}

@@ -21,7 +21,7 @@ on:
         required: true
       services:
         type: string
-        default: auth account
+        default: auth account report web
 
 permissions:
   id-token: write
@@ -62,7 +62,8 @@ jobs:
       # - name: build and push images
       #   run: |
       #     for app in $SERVICES; do
-      #       docker buildx build --push --target service --build-arg APP=$app \
+      #       target=service; [ "$app" = web ] && target=web
+      #       docker buildx build --push --target "$target" --build-arg APP=$app \
       #         -t "$IMAGE_REGISTRY/exodus-$app:$APP_VERSION" .
       #     done
       #     docker buildx build --push --target migration -t "$IMAGE_REGISTRY/exodus-migration:$APP_VERSION" .

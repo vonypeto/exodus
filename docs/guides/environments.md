@@ -38,11 +38,21 @@ reading `exodus/<environment>/<chart>` from the secret manager (Opexa's Infisica
 # kube contexts are named exodus-<env> (CI: aws eks update-kubeconfig --alias exodus-<env>)
 APP_VERSION=0.1.1 IMAGE_REGISTRY=<registry> \
   pnpm nx run @exodus/account:deploy:helm --configuration=staging    # migrations run first
-pnpm nx run-many -t deploy:helm --configuration=production -p @exodus/auth,@exodus/account --parallel=1
+pnpm nx run-many -t deploy:helm --configuration=production -p @exodus/auth,@exodus/account,@exodus/report --parallel=1
 ```
 
 `deploy:helm` runs `helm upgrade --install --atomic --wait` with `image.tag=$APP_VERSION`, so the same
 image tag is deployed everywhere a version goes. Versioning and releases: [releasing.md](releasing.md).
+The web app has the same `deploy:helm` target (`pnpm nx run @exodus/web:deploy:helm --configuration=<env>`); it has no migrations.
+
+Per-environment settings added with the web app and the report service:
+
+| Key | Chart | Notes |
+|---|---|---|
+| `FEATURE_FLAGS` | `web` (`env`), services when they use `featureEnabled` | Comma separated; on in `development` (`admin-accounts,admin-reports`), off elsewhere until switched on |
+| `AUTH_URL`, `ACCOUNT_URL`, `REPORT_URL` | `web` (`env`) | Where nginx forwards `/api/*`; defaults are the in-namespace Services |
+| `REPORT_MONGODB_URI` | `report` (secret) | Plus the usual `EVENT_STORE_MONGODB_URI`, `KAFKA_BROKERS`, `REDIS_ENDPOINT`, `REDLOCK_REDIS_ENDPOINTS` |
+| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD` | `account` (secret) | Optional predefined backoffice admin; created once: changing the password here later has no effect |
 
 ## CI/CD
 

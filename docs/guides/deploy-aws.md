@@ -25,7 +25,9 @@ helm upgrade --install account apps/account/helm --wait \
   -f deploy/aws/values-aws.yaml --set image.repository=<ecr>/exodus-account --set image.tag=<sha>
 ```
 
-Repeat the last step for `auth`. NetworkPolicy needs the VPC CNI network-policy feature enabled.
+Repeat the last step for `auth`, `report` and `web` (`<ecr>/exodus-web`, the nginx image). With the web app,
+expose only `web` through the ALB: it serves the SPA and forwards `/api/*` to the services inside the cluster.
+NetworkPolicy needs the VPC CNI network-policy feature enabled.
 
 ## Not covered yet
 

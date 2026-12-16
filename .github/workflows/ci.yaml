@@ -31,18 +31,26 @@ jobs:
         env:
           TEST_RETRIES: '0'
       - name: build bundles
-        run: pnpm nx run-many -t build -p @exodus/auth @exodus/account
+        run: pnpm nx run-many -t build -p @exodus/auth @exodus/account @exodus/report @exodus/web
+      - name: web tests
+        run: pnpm nx test @exodus/web
 
   e2e:
     needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: start the stack (images, infrastructure, migrations, every workload)
-        run: docker compose --profile services up -d --build --wait --wait-timeout 600
-      - name: smoke test
-        run: bash tools/e2e/smoke.sh
+      - name: start the stack (images, infrastructure, migrations, every workload, web)
+        run: |
+          # A throwaway backoffice admin for this run only.
+          echo "BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          source "$GITHUB_ENV"
+          BOOTSTRAP_ADMIN_PASSWORD="$BOOTSTRAP_ADMIN_PASSWORD" docker compose --profile services up -d --build --wait --wait-timeout 600
+      - name: smoke test (services, backoffice CRUD, audit log, reports, web)
+        run: ADMIN_PASSWORD="$BOOTSTRAP_ADMIN_PASSWORD" bash tools/e2e/smoke.sh
         env:
+          REPORT_URL: http://localhost:3003
+          WEB_URL: http://localhost:3000
           WAIT_SECONDS: '60'
       - name: logs on failure
         if: failure()

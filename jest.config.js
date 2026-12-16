@@ -32,7 +32,8 @@ module.exports = {
   maxConcurrency: 1,
   roots: ['<rootDir>/apps', '<rootDir>/packages'],
   testMatch: ['**/*.spec.ts', '**/*.test.ts'],
-  testPathIgnorePatterns: ['/node_modules/', '/dist/'],
+  // apps/web has its own runner (Vitest): `pnpm nx test @exodus/web`.
+  testPathIgnorePatterns: ['/node_modules/', '/dist/', '/apps/web/'],
   // ESM-only dependencies that Jest's module loader cannot `require()` yet, so
   // they are transformed to CommonJS (Node 24 itself loads them natively).
   transformIgnorePatterns: [`/node_modules/(?!.*(${ESM_ONLY_PACKAGES.join('|')})/)`],

@@ -10,7 +10,7 @@ on:
         required: true
       services:
         description: Space-separated services (migrations always run first)
-        default: auth account
+        default: auth account report web
 
 permissions:
   id-token: write   # cloud login (OIDC) in deploy.yaml

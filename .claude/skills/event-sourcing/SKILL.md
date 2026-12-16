@@ -39,11 +39,15 @@ and `apps/account/src/apps/account-projection/`.
 State another service must own (e.g. auth credentials) is a projection in that service, built from these
 domain events: `apps/auth/src/apps/account-projection/` (id `auth.projection.account`, started with
 `--mode projection --projections account`). The owner's projection broker routes the events to it. Handlers
-are idempotent on the aggregate id.
+are idempotent on the aggregate id. Second example: `apps/report/src/apps/account-projection/`
+(`report.projection.account`, keeps only what reports need).
 
 ## Side effects (async events)
 
-Only for side effects after the fact (welcome email, CRM, analytics), never to create or share state (ADR 0009).
+Only for side effects after the fact (welcome email, CRM, analytics, audit log), never to create or share
+state (ADR 0009). Examples: `AccountCreated` (`types/async-event/account.ts`) and `AuditLogged`
+(`types/async-event/audit.ts`, dispatched by the account controller after every change, consumed by
+`apps/report/src/apps/async-event/audit-async-event.service.ts`; ADR 0010).
 
 - Define in `packages/common/src/types/async-event/<domain>.ts`: the type constant (`AccountAsyncEventType`)
   and the payload type.

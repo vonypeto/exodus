@@ -59,6 +59,14 @@ function kafkaStreamOptions(config: ConfigService) {
   };
 }
 
+/**
+ * How long the broker caches which projection streams subscribe to an event type. Short, so a
+ * projection deployed later (e.g. a new service) receives events within seconds, not an hour.
+ */
+function streamCacheTTL(config: ConfigService): number {
+  return config.getNumber('ARQUE_STREAM_CACHE_TTL_MS', { optional: true }) ?? 30_000;
+}
+
 /** Event store + projection config in MongoDB, stream on Kafka. */
 export function arqueMongoOptions(config: ConfigService): ArqueModuleOptions {
   const uri = config.getString('EVENT_STORE_MONGODB_URI');
@@ -69,6 +77,7 @@ export function arqueMongoOptions(config: ConfigService): ArqueModuleOptions {
         maxPoolSize: config.getNumber('ARQUE_CONFIG_MONGO_MAX_POOL_SIZE', {
           optional: true,
         }),
+        cacheTTL: streamCacheTTL(config),
       },
     },
     store: {
@@ -94,6 +103,7 @@ export function arquePostgresOptions(config: ConfigService): ArqueModuleOptions 
         max: config.getNumber('ARQUE_CONFIG_POSTGRES_POOL_SIZE', {
           optional: true,
         }),
+        cacheTTL: streamCacheTTL(config),
       },
     },
     store: {

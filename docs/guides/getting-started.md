@@ -38,15 +38,29 @@ Then the service modes, one terminal each or all at once:
 | `pnpm nx dev @exodus/account` | account HTTP API, http://localhost:3001 |
 | `pnpm nx dev:projection @exodus/account` | account read model + the broker that routes events |
 | `pnpm nx dev:asyncevent @exodus/account` | async-event side effects (welcome flow) |
+| `pnpm nx dev @exodus/report` | report HTTP API (admin reports), http://localhost:3003 |
+| `pnpm nx dev:projection @exodus/report` | report read model from account events |
+| `pnpm nx dev:asyncevent @exodus/report` | audit log (`AuditLogged`) |
+| `pnpm nx dev @exodus/web` | web app, http://localhost:3000 (proxies `/api/*` to the services above) |
 
 ```bash
-pnpm nx run-many -t dev dev:projection dev:asyncevent -p @exodus/auth @exodus/account
+pnpm nx run-many -t dev dev:projection dev:asyncevent -p @exodus/auth @exodus/account @exodus/report
+pnpm nx dev @exodus/web
 ```
 
-Registration needs both projections: without them a new member gets `401` on login.
+Registration needs both projections: without them a new member gets `401` on login. The web app:
+[frontend.md](frontend.md).
 
 Ports: Kafka `localhost:9192-9194`, Redis `6380`, MongoDB `27018`, PostgreSQL `5433`. Each can be moved with an
 env var (e.g. `MONGODB_PORT=27019 pnpm infra:up`). Adminer: `docker compose --profile tools up adminer` (`8080`).
+
+### Sign in as the backoffice admin
+
+The account service creates a predefined admin on startup when `BOOTSTRAP_ADMIN_EMAIL`,
+`BOOTSTRAP_ADMIN_USERNAME` and `BOOTSTRAP_ADMIN_PASSWORD` are all set (defaults in `.env.sample`:
+`admin@exodus.local` / `admin`; the password is empty, so set one in `.env`). It goes through normal registration,
+does nothing if the account already exists, and never changes its password. Once auth's projection has run, sign
+in at http://localhost:3000/login as `admin` with that password: you land on `/backoffice/accounts`.
 
 ## 3. Deploy locally (containers)
 
@@ -54,16 +68,25 @@ The same images as Kubernetes, built from the root `Dockerfile`, with health che
 
 | Command | Starts |
 |---|---|
-| `pnpm docker:up` | infrastructure + migrations + every service workload |
+| `pnpm docker:up` | infrastructure + migrations + every service workload + the web app on http://localhost:3000 |
 | `pnpm docker:up:account` | account app + projection + async-event (+ infrastructure, migrations); signed-in routes also need auth |
 | `pnpm docker:up:auth` | auth app + projection (+ infrastructure, migrations) |
+| `pnpm docker:up:report` | report app + projection + async-event (+ infrastructure, migrations); needs auth and account for data |
 | `pnpm docker:down` | stops everything |
+
+Compose reads `BOOTSTRAP_ADMIN_PASSWORD` (empty = no admin) and `FEATURE_FLAGS` (default
+`admin-accounts,admin-reports`) from `.env`.
 
 Logs: `docker compose logs -f <service>` (e.g. `auth-projection`); status: `docker compose ps`.
 
-Kubernetes on a throw-away single-node cluster (k3s/kind with Docker): `pnpm deploy:k8s:test [auth|account]`
-creates the namespace, test infrastructure, secrets, the migration Job and the charts, then runs the smoke
-test; `pnpm deploy:k8s:test --delete` removes it all. Real environments: [environments.md](environments.md).
+Every port is published on `127.0.0.1` only (MongoDB, Redis and Postgres have no password in this stack). On a
+remote test server, reach it through an SSH tunnel and use the same localhost URLs on your machine:
+`ssh -N -L 3000:localhost:3000 -L 27018:localhost:27018 <server>`, then http://localhost:3000 (the web app
+forwards `/api/*` to every service) and MongoDB Compass at `mongodb://localhost:27018/?directConnection=true`.
+
+Kubernetes on a throw-away single-node cluster (k3s/kind with Docker): `pnpm deploy:k8s:test [auth|account|report|web]`
+creates the namespace, test infrastructure, secrets (including a generated admin password), the migration Job
+and the charts, then runs the smoke test; `pnpm deploy:k8s:test --delete` removes it all. Real environments: [environments.md](environments.md).
 
 Each image build adds about 1 GB of Docker build cache. On a shared or small machine, clean up afterwards:
 `docker builder prune -f` (and `pnpm deploy:k8s:test --delete` when the test cluster is no longer needed).
@@ -74,6 +97,7 @@ Each image build adds about 1 GB of Docker build cache. On a shared or small mac
 |---|---|---|
 | `pnpm typecheck` / `pnpm lint` | types, lint | nothing |
 | `pnpm test` | unit + integration (real Nest apps on an in-memory MongoDB replica set) | nothing (first run downloads `mongod`, ~80 MB) |
+| `pnpm nx test @exodus/web` | web app (Vitest + Testing Library) | nothing |
 | `TEST_RETRIES=0 pnpm test` | same, retries off: use it to validate a change | nothing |
 | `pnpm test:postgres` | PostgreSQL suites (PGlite), after uncommenting the fixtures | nothing |
 | `pnpm test:e2e` | end-to-end smoke test against running services | services from step 2 or 3 |
@@ -81,6 +105,9 @@ Each image build adds about 1 GB of Docker build cache. On a shared or small mac
 `pnpm test:e2e` (`tools/e2e/smoke.sh`, defaults `AUTH_URL=http://localhost:3002`,
 `ACCOUNT_URL=http://localhost:3001`) registers a member, waits until login works through the auth projection,
 then checks `/auth/me`, `/accounts/me`, refresh rotation and reuse, a taken email (409) and roles (401/403).
+With `ADMIN_PASSWORD` (`ADMIN_USERNAME`, default `admin`) it also signs in as the admin and runs
+create/list/update/delete; with `REPORT_URL` it checks the audit entries and the summary; with `WEB_URL` the web
+app and its `/api/*` forwarding.
 
 Try it by hand:
 
@@ -92,5 +119,5 @@ curl -s localhost:3002/auth/login -H 'content-type: application/json' \
 curl -s localhost:3001/accounts/me -H "authorization: Bearer <accessToken>"
 ```
 
-Every endpoint: [api/auth.md](../api/auth.md), [api/account.md](../api/account.md). How to prove a change
+Every endpoint: [api/auth.md](../api/auth.md), [api/account.md](../api/account.md), [api/report.md](../api/report.md). How to prove a change
 works: [validation.md](validation.md). CI runs the same checks: `.github/workflows/ci.yaml` (manual only for now).

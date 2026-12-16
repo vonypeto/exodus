@@ -5,10 +5,10 @@
 | | Domain events (Arque) | Integration events (async-event module) |
 |---|---|---|
 | Purpose | Source of truth for an aggregate's state; state other services must own | Side effects after something happened |
-| Example | `MemberAccountCreated`, `MemberAccountStatusChanged` | `AccountCreated` (welcome email, CRM, analytics) |
-| Defined in | `@exodus/common` `EventType` (numeric, permanent) | `@exodus/common` `AccountAsyncEventType` (`types/async-event/`) |
+| Example | `MemberAccountCreated`, `MemberAccountStatusChanged` | `AccountCreated` (welcome email, CRM, analytics), `AuditLogged` (audit log, ADR 0010) |
+| Defined in | `@exodus/common` `EventType` (numeric, permanent) | `@exodus/common` `AccountAsyncEventType`, `AuditAsyncEventType` (`types/async-event/`) |
 | Stored | Event store (Mongo or Postgres), immutable | Kafka topic `async-event-<context>` only |
-| Consumed by | Projections: the owner's read model and other services' state (auth's `auth.projection.account` builds credentials) | `asyncevent` mode of the target services |
+| Consumed by | Projections: the owner's read model and other services' state (`auth.projection.account` builds credentials, `report.projection.account` the report read model) | `asyncevent` mode of the target services |
 | Guarantee | At-least-once to projections; dedup by aggregate version | At-least-once; Redis dedup by event id (TTL) |
 
 Creating or changing state is a command on an aggregate; see [ADR 0009](../adr/0009-services-communicate-through-async-events.md)
@@ -30,6 +30,7 @@ sequenceDiagram
     participant B as Broker (account projection mode)
     participant P as Projection
     participant AP as Auth projection
+    participant RP as Report projection
 
     S->>AG: process(command, ctx = account id)
     AG->>AG: command handler (rules) -> events
@@ -38,11 +39,12 @@ sequenceDiagram
     K->>B: route to projection streams
     B->>P: exodus.account.projection.account
     B->>AP: exodus.auth.projection.account
+    B->>RP: exodus.report.projection.account
     P->>P: skip if version <= checkpoint, apply, save checkpoint
 ```
 
-The broker runs in the account service's projection workload, so auth's projection receives nothing while that
-workload is down.
+The broker runs in the account service's projection workload, so auth's and report's projections receive nothing
+while that workload is down.
 
 Partition key = aggregate id, so events of one account stay ordered.
 

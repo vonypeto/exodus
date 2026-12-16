@@ -8,16 +8,22 @@ factual and current: it is loaded into every session. Details live in [`docs/`](
 Exodus is a **NestJS microservice boilerplate** in an Nx + pnpm monorepo:
 
 - `apps/account` — event-sourced account service (Arque aggregate → Kafka → projection → read model); owns
-  registration (`POST /accounts/register`, admin `POST /accounts`).
+  registration (`POST /accounts/register`) and the admin CRUD (`/accounts`, soft delete = status `DELETED`);
+  creates the predefined backoffice admin from `BOOTSTRAP_ADMIN_*`.
 - `apps/auth` — authentication: credentials (its account projection), sessions, ES256 JWT + JWKS,
   refresh-token rotation. No register route.
+- `apps/report` — backoffice reports (admin only, port 3003): its own read model from account events
+  (projection) and the audit log from `AuditLogged` async events (ADR 0010).
+- `apps/web` — React SPA (Vite, TanStack Router + Query, Tailwind, shadcn/ui) for members and the backoffice,
+  served by nginx, which forwards `/api/<service>` to the services; feature flags from `FEATURE_FLAGS`.
+  Guide: `docs/guides/frontend.md`.
 - `apps/migration` — timestamped migrations for MongoDB and PostgreSQL (`<unix-ts>-<name>.ts`).
 - `packages/*` — shared building blocks (`@exodus/*`): repository contract (`repository`) with separate
   `mongodb-repository` and `postgresql-repository` implementations, infra wiring, auth guard, async events,
   Arque event sourcing, config, typed object ids (`object-id` + `ObjectType` in `shared`), `password-hasher`,
   domain errors (`common/src/errors/`).
-- Deployment: root `Dockerfile` (targets `service`, `migration`), `docker-compose.yml`, Helm charts
-  `apps/{auth,account,migration}/helm` on the library chart `deploy/helm/exodus-lib`, AWS in
+- Deployment: root `Dockerfile` (targets `service`, `migration`, `web`), `docker-compose.yml`, Helm charts
+  `apps/{auth,account,report,web,migration}/helm` on the library chart `deploy/helm/exodus-lib`, AWS in
   `docs/guides/deploy-aws.md`.
 
 Read [`docs/architecture/overview.md`](docs/architecture/overview.md) before changing structure.
@@ -32,15 +38,17 @@ stories with acceptance criteria, technical analysis). Find or write the story b
 | Typecheck everything | `pnpm typecheck` |
 | Unit + integration tests | `pnpm test` (in-memory `mongod`, no Docker); validate with `TEST_RETRIES=0` |
 | One project / file | `pnpm test apps/auth` · `pnpm test path/to/file.spec.ts` |
+| Web app tests (Vitest, not in `pnpm test`) | `pnpm nx test @exodus/web` |
 | PostgreSQL tests (when enabled) | `pnpm test:postgres` |
 | Lint / format | `pnpm lint` · `pnpm format` |
 | Build a service | `pnpm nx build @exodus/auth` (→ `dist/auth/main.js`) |
 | Local infrastructure | `pnpm infra:up` / `pnpm infra:down` (Docker) |
-| Run a service in dev | `cp .env.sample .env` then `pnpm nx dev @exodus/auth` (other modes: `dev:projection`, account `dev:asyncevent`) |
+| Run a service in dev | `cp .env.sample .env` then `pnpm nx dev @exodus/auth` (other modes: `dev:projection`, account and report `dev:asyncevent`) |
+| Run the web app in dev | `pnpm nx dev @exodus/web` (http://localhost:3000, proxies `/api/*` to the dev services) |
 | Migrations | `pnpm migrate -- --driver=mongo` · `pnpm nx run @exodus/migration:create --name="add x" --driver=postgres` |
-| Whole stack in Docker | `pnpm docker:up` (not `pnpm docker:up` = update) · `pnpm docker:up:auth` · `pnpm docker:up:account` · `pnpm docker:down` |
-| End-to-end smoke test | `pnpm test:e2e` (`tools/e2e/smoke.sh`, against running services) |
-| Kubernetes test deploy | `pnpm deploy:k8s:test [auth\|account]` (`deploy/k8s/test/deploy.sh`) |
+| Whole stack in Docker | `pnpm docker:up` (web on http://localhost:3000; not `pnpm up`, which updates dependencies) · `pnpm docker:up:auth` · `pnpm docker:up:account` · `pnpm docker:up:report` · `pnpm docker:down` |
+| End-to-end smoke test | `pnpm test:e2e` (`tools/e2e/smoke.sh`; `ADMIN_PASSWORD`, `REPORT_URL`, `WEB_URL` add backoffice checks) |
+| Kubernetes test deploy | `pnpm deploy:k8s:test [auth\|account\|report\|web]` (`deploy/k8s/test/deploy.sh`) |
 
 ## Rules that are easy to get wrong
 
@@ -73,6 +81,9 @@ stories with acceptance criteria, technical analysis). Find or write the story b
    `features/reservation/`); auth builds credentials with `--mode projection --projections account`;
    `AccountCreated` triggers the welcome flow. Controllers dispatch async events after the use case, naming
    targets (`dispatch([AsyncEventContexts.Account], …)`), and a failed dispatch is logged, not returned.
+   Audit: every admin or member change in the account controller also dispatches `AuditLogged` (actor, action,
+   target, changed fields, never secrets) to `[AsyncEventContexts.Report]`; new routes that change an account must do the same.
+   The report service reads account state through its own projection, never the account database (ADR 0010).
 9. **Always validate, never assume.** Builder self-check → independent review (`code-reviewer` sub-agent,
    briefed with the diff and requirements, not conclusions) → QA with real-run proof; at least two review
    rounds for anything that ships. Cite evidence (`file:line`, command output); mark guesses "(hypothesis)"
@@ -97,6 +108,9 @@ stories with acceptance criteria, technical analysis). Find or write the story b
 - Keep code simple. Intention-revealing names, no magic numbers (named constants), no commented-out code
   except the deliberate Mongo/Postgres switch blocks, no `console.log` (use Nest `Logger`). Comments explain
   a non-obvious *why*; remove redundant ones.
+- Web (`apps/web`): server state only in TanStack Query, forms with react-hook-form + a zod schema mirroring
+  the backend DTO, route guards in `beforeLoad`, calls through `src/lib/api.ts` (`/api/<service>/…`), runtime
+  config from `/config.json`, no secrets in the bundle (`docs/guides/frontend.md`).
 - Add or update tests with every behaviour change: unit (in-memory fakes) first, integration for HTTP/DB in
   `apps/<svc>/tests/<entry-app>/` using `setupFixture()` from its `fixture.ts`; test data helpers are
   `generate*` functions in `tests/helpers/generate-*.ts`.
@@ -115,4 +129,5 @@ stories with acceptance criteria, technical analysis). Find or write the story b
 
 Project skills live in `.claude/skills/` (Claude Code loads them automatically; other agents can read the
 `SKILL.md` files directly): start with `project-planning`, finish with `validate-change` and `handover`. External skills are managed with [skills.sh](https://skills.sh) and pinned in
-`skills-lock.json` — run `pnpm skills:install` after cloning. See `docs/guides/ai-agents.md`.
+`skills-lock.json` — run `pnpm skills:install` after cloning. For `apps/web` use `vercel-react-best-practices`,
+`frontend-design` and `shadcn`. See `docs/guides/ai-agents.md`.

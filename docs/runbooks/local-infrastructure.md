@@ -28,7 +28,8 @@ pnpm migrate -- --driver=mongo
 Rebuilding a projection: drop its data and its checkpoints in the event store, then restart it — it replays
 from the stream. Account read model: `account.accounts`, projection `account.projection.account`. Auth
 credentials: `auth.credentials`, projection `auth.projection.account` (sessions are not rebuilt; users sign in
-again).
+again). Report read model: `report.report_accounts`, projection `report.projection.account` (`report.audit_logs`
+comes from async events and cannot be rebuilt this way).
 
 Full stack in containers (migrations run first, then every workload): `docker compose --profile services up
 --build`; check it with `tools/e2e/smoke.sh`.

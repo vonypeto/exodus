@@ -23,13 +23,14 @@ and planning. Pick the row that matches what you want to do.
 | Event sourcing, Kafka async events, Redis | [architecture/messaging.md](architecture/messaging.md) |
 | Repositories, MongoDB ↔ PostgreSQL, migrations | [architecture/data.md](architecture/data.md) |
 | Why things are the way they are | [adr/](adr/) |
-| HTTP API reference | [api/auth.md](api/auth.md) · [api/account.md](api/account.md) |
+| HTTP API reference | [api/auth.md](api/auth.md) · [api/account.md](api/account.md) · [api/report.md](api/report.md) |
 
 ## Build
 
 | Task | Document |
 |---|---|
 | Add a feature | `nestjs-feature` skill ([SKILL.md](../.claude/skills/nestjs-feature/SKILL.md)); event-sourced: `event-sourcing` skill |
+| Build web pages (React SPA, backoffice), feature flags | [guides/frontend.md](guides/frontend.md) |
 | Write code the house way (SOLID, DRY, errors, logging, layout) | [guides/coding-standards.md](guides/coding-standards.md) |
 | Query data: filters, cursor pages, indexes, scaling | [guides/repository-filtering-and-scaling.md](guides/repository-filtering-and-scaling.md) |
 | Test: unit, contract, integration fixtures | [guides/testing.md](guides/testing.md) |

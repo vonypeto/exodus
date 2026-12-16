@@ -1,6 +1,6 @@
 ---
 name: nestjs-feature
-description: Add a new feature module to an Exodus service using the repository pattern with separate, identical MongoDB and PostgreSQL implementations, Symbol tokens, one feature service (commands and reads), typed ids, domain errors, DTOs, a controller, DataLoader by-id reads and integration tests with a `setupFixture()` per entry app. Use when asked to add an entity, endpoint, CRUD resource or new feature folder to apps/account, apps/auth or a new service.
+description: Add a new feature module to an Exodus service using the repository pattern with separate, identical MongoDB and PostgreSQL implementations, Symbol tokens, one feature service (commands and reads), typed ids, domain errors, DTOs, a controller, DataLoader by-id reads and integration tests with a `setupFixture()` per entry app. Use when asked to add an entity, endpoint, CRUD resource or new feature folder to apps/account, apps/auth, apps/report or a new service.
 ---
 
 # Add a feature (repository pattern, MongoDB active / PostgreSQL ready)
@@ -59,13 +59,15 @@ features/<feature>/
    `@Roles()`/`@Public()`. By-id reads go through a `Thing` loader added to `DataloaderService`
    (`src/apps/app/dataloader.service.ts`; loaders live on the request object). The controller dispatches
    async events for side effects after the command (targets named, failure logged); state other services
-   need reaches them through projections (ADR 0009). The entry module already has
-   `providers: [AllExceptionsFilterProvider]`.
+   need reaches them through projections (ADR 0009). Admin routes that change data also dispatch
+   `AuditLogged` to `[AsyncEventContexts.Report]` (see `account.controller.ts`, ADR 0010). The entry module
+   already has `providers: [AllExceptionsFilterProvider]`.
 10. **Tests** — unit-test services with `InMemoryRepository` next to the code. Integration:
     `apps/<svc>/tests/app/<method>-<route>.spec.ts` starting with `import '../setup'`, using
     `setupFixture()` from `tests/app/fixture.ts` and `generate*` helpers from `tests/helpers/generate-*.ts`;
     a `tests/app/postgres/*.spec.ts` twin with `describe.skip`.
-11. **Docs** — `docs/api/<service>.md`, `.env.sample` for new config keys.
+11. **Docs** — `docs/api/<service>.md`, `.env.sample` for new config keys. A backoffice page for it goes in
+    `apps/web/src/routes/backoffice.<name>.tsx` behind a feature flag (`docs/guides/frontend.md`).
 
 ## Checks
 

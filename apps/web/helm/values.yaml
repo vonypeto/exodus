@@ -1,0 +1,60 @@
+# Defaults for every environment; the `development`, `staging` and `production` blocks at the end
+# hold only what differs, and `--set environment=<env>` picks one (Opexa-style). The selected block
+# wins over `-f`/`--set` values for the same key, so put per-environment overrides inside the block.
+image:
+  repository: exodus/web
+  tag: ""                # defaults to the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Non-secret settings (ConfigMap): where nginx forwards /api/*, and the feature flags.
+env:
+  AUTH_URL: http://auth
+  ACCOUNT_URL: http://account
+  REPORT_URL: http://report
+  # nginx resolves these at startup: auth, account and report must exist before web starts.
+  FEATURE_FLAGS: ""
+
+# No secrets: the web app only serves static files.
+existingSecret: ""
+
+# The public entry point of the system (off by default). EKS example: deploy/aws/values-aws.yaml.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []        # - host: app.example.com
+  tls: []
+
+networkPolicy:
+  enabled: true
+
+workloads:
+  app:
+    enabled: true
+    args: []
+    http: { port: 8080 }
+    replicas: 2
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 6, targetCPUUtilization: 75 }
+    podDisruptionBudget: { enabled: true, maxUnavailable: 1 }
+    resources:
+      requests: { cpu: 20m, memory: 32Mi }
+      limits: { memory: 128Mi }
+
+environment: development
+
+development:
+  env:
+    FEATURE_FLAGS: admin-accounts,admin-reports
+  workloads:
+    app:
+      replicas: 1
+      autoscaling: { enabled: false }
+      podDisruptionBudget: { enabled: false }
+
+staging:
+  workloads:
+    app:
+      autoscaling: { minReplicas: 2, maxReplicas: 4 }
+
+production: {}

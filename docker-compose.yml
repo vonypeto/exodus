@@ -1,13 +1,15 @@
 # Local development and test stack.
 #   pnpm infra:up      infrastructure only (run services with `pnpm nx dev ...`)
 #   pnpm docker:up            infrastructure + migrations + every service workload
-#   pnpm docker:up:account    one service with all its workloads (also: up:auth); infrastructure and
+#   pnpm docker:up:account    one service with all its workloads (also: up:auth, up:report); infrastructure and
 #                      migrations come along through `depends_on`
 #
 # Redpanda exposes two listeners: `internal` for containers (redpanda-N:9092)
 # and `external` for processes on the host (localhost:919N).
 # MongoDB runs as a single-node replica set: the event store (Arque) uses transactions.
 # Host ports can be moved with env vars (e.g. AUTH_PORT=13002) when they clash on a shared host.
+# Ports are published on 127.0.0.1 only (MongoDB, Redis and Postgres have no password here): on a
+# remote host use an SSH tunnel, e.g. `ssh -L 3000:localhost:3000 -L 27018:localhost:27018 <host>`.
 
 x-redpanda: &redpanda
   image: docker.redpanda.com/redpandadata/redpanda:v24.3.18
@@ -51,6 +53,10 @@ x-account-image: &account-image
   image: exodus/account:local
   build: { context: ., target: service, args: { APP: account } }
 
+x-report-image: &report-image
+  image: exodus/report:local
+  build: { context: ., target: service, args: { APP: report } }
+
 services:
   redpanda-1:
     <<: *redpanda
@@ -62,7 +68,7 @@ services:
       --overprovisioned --smp=1 --memory=512M --check=false
       --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
       --set redpanda.auto_create_topics_enabled=true
-    ports: ["${REDPANDA_1_PORT:-9192}:19092"]
+    ports: ["127.0.0.1:${REDPANDA_1_PORT:-9192}:19092"]
     volumes: [redpanda-1-data:/var/lib/redpanda/data]
 
   redpanda-2:
@@ -75,7 +81,7 @@ services:
       --overprovisioned --smp=1 --memory=512M --check=false
       --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
       --set redpanda.auto_create_topics_enabled=true
-    ports: ["${REDPANDA_2_PORT:-9193}:19092"]
+    ports: ["127.0.0.1:${REDPANDA_2_PORT:-9193}:19092"]
     volumes: [redpanda-2-data:/var/lib/redpanda/data]
 
   redpanda-3:
@@ -88,13 +94,13 @@ services:
       --overprovisioned --smp=1 --memory=512M --check=false
       --set redpanda.enable_transactions=true --set redpanda.enable_idempotence=true
       --set redpanda.auto_create_topics_enabled=true
-    ports: ["${REDPANDA_3_PORT:-9194}:19092"]
+    ports: ["127.0.0.1:${REDPANDA_3_PORT:-9194}:19092"]
     volumes: [redpanda-3-data:/var/lib/redpanda/data]
 
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
-    ports: ["${REDIS_PORT:-6380}:6379"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6380}:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -105,7 +111,7 @@ services:
     image: mongo:7
     # --quiet: no log line per connection (health checks, pool churn); warnings and errors stay.
     command: ["--replSet", "rs0", "--bind_ip_all", "--quiet"]
-    ports: ["${MONGODB_PORT:-27018}:27017"]
+    ports: ["127.0.0.1:${MONGODB_PORT:-27018}:27017"]
     volumes: [mongodb_data:/data/db]
     healthcheck:
       # Initiates the single-node replica set on first start, then reports its health.
@@ -124,7 +130,7 @@ services:
   postgres:
     image: postgres:16-alpine
     env_file: [{ path: .env.postgres, required: false }]
-    ports: ["${POSTGRES_PORT:-5433}:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5433}:5432"]
     volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app_user -d app_db"]
@@ -136,27 +142,28 @@ services:
     image: adminer:4
     profiles: [tools]
     depends_on: { postgres: { condition: service_healthy } }
-    ports: ["${ADMINER_PORT:-8080}:8080"]
+    ports: ["127.0.0.1:${ADMINER_PORT:-8080}:8080"]
     environment: { ADMINER_DEFAULT_SERVER: postgres }
 
   # ---- Migrations: run once; services start after they succeed ----------------
   migration:
     image: exodus/migration:local
     build: { context: ., target: migration }
-    profiles: [services, auth, account]
+    profiles: [services, auth, account, report]
     depends_on: { mongodb: { condition: service_healthy } }
     command: ["up", "--driver", "mongo"]
     environment:
       MIGRATION_MONGODB_URI: mongodb://mongodb:27017/migrations?directConnection=true
       AUTH_MONGODB_URI: mongodb://mongodb:27017/auth?directConnection=true
       ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account?directConnection=true
+      REPORT_MONGODB_URI: mongodb://mongodb:27017/report?directConnection=true
 
   # ---- Services: one image per service, one workload per mode -----------------
   auth:
     <<: [*service, *auth-image]
     profiles: [services, auth]
     command: ["--mode", "app"]
-    ports: ["${AUTH_PORT:-3002}:3002"]
+    ports: ["127.0.0.1:${AUTH_PORT:-3002}:3002"]
     environment:
       <<: *service-env
       PORT: "3002"
@@ -180,12 +187,16 @@ services:
     <<: [*service, *account-image]
     profiles: [services, account]
     command: ["--mode", "app"]
-    ports: ["${ACCOUNT_PORT:-3001}:3001"]
+    ports: ["127.0.0.1:${ACCOUNT_PORT:-3001}:3001"]
     environment:
       <<: *service-env
       PORT: "3001"
       ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account?directConnection=true
       AUTH_JWKS_URL: http://auth:3002/.well-known/jwks.json
+      # Predefined backoffice admin: created only when BOOTSTRAP_ADMIN_PASSWORD is set (in .env).
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@exodus.local}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/health"]
       interval: 5s
@@ -209,6 +220,62 @@ services:
       <<: *service-env
       ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account?directConnection=true
     healthcheck: *health-file
+
+  report:
+    <<: [*service, *report-image]
+    profiles: [services, report]
+    command: ["--mode", "app"]
+    ports: ["127.0.0.1:${REPORT_PORT:-3003}:3003"]
+    environment:
+      <<: *service-env
+      PORT: "3003"
+      REPORT_MONGODB_URI: mongodb://mongodb:27017/report?directConnection=true
+      AUTH_JWKS_URL: http://auth:3002/.well-known/jwks.json
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3003/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  report-projection:
+    <<: [*service, *report-image]
+    profiles: [services, report]
+    command: ["--mode", "projection", "--projections", "account"]
+    environment:
+      <<: *service-env
+      REPORT_MONGODB_URI: mongodb://mongodb:27017/report?directConnection=true
+    healthcheck: *health-file
+
+  report-async:
+    <<: [*service, *report-image]
+    profiles: [services, report]
+    command: ["--mode", "asyncevent"]
+    environment:
+      <<: *service-env
+      REPORT_MONGODB_URI: mongodb://mongodb:27017/report?directConnection=true
+    healthcheck: *health-file
+
+  # ---- Web app: http://localhost:3000 (nginx serves it and forwards /api/* to the services) ----
+  web:
+    image: exodus/web:local
+    build: { context: ., target: web }
+    profiles: [services]
+    restart: unless-stopped
+    depends_on:
+      auth: { condition: service_healthy }
+      account: { condition: service_healthy }
+      report: { condition: service_healthy }
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:8080"]
+    environment:
+      AUTH_URL: http://auth:3002
+      ACCOUNT_URL: http://account:3001
+      REPORT_URL: http://report:3003
+      FEATURE_FLAGS: ${FEATURE_FLAGS:-admin-accounts,admin-reports}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
 volumes:
   postgres_data:

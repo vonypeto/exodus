@@ -4,6 +4,7 @@
 #   docker build --target service   --build-arg APP=auth    -t exodus/auth .
 #   docker build --target service   --build-arg APP=account -t exodus/account .
 #   docker build --target migration                         -t exodus/migration .
+#   docker build --target web                               -t exodus/web .
 # Dependencies come from pnpm-lock.yaml (reproducible); the bundles are built inside the image.
 
 ARG NODE_IMAGE=node:24-alpine
@@ -25,7 +26,7 @@ FROM fetch AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --offline --frozen-lockfile --ignore-scripts
-RUN pnpm nx run-many -t build -p @exodus/auth @exodus/account --skip-nx-cache
+RUN pnpm nx run-many -t build -p @exodus/auth @exodus/account @exodus/report --skip-nx-cache
 
 # Runtime dependencies only (same lockfile, dev dependencies removed).
 FROM build AS prod-deps
@@ -44,6 +45,22 @@ RUN chown node:node /app
 USER node
 ENTRYPOINT ["node", "--enable-source-maps", "main.js"]
 CMD ["--mode", "app"]
+
+# The web app: static files built by Vite, served by nginx (non-root, port 8080), which also
+# forwards /api/auth and /api/account to the services and writes /config.json from env.
+FROM build AS web-build
+RUN pnpm nx build @exodus/web --skip-nx-cache
+
+FROM nginxinc/nginx-unprivileged:stable-alpine AS web
+ENV AUTH_URL=http://auth ACCOUNT_URL=http://account \
+    REPORT_URL=http://report FEATURE_FLAGS=""
+COPY apps/web/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=web-build /repo/dist/web/ /usr/share/nginx/html/
+# Kubernetes runs it as uid 1000 (see the Helm library chart): let that user render the config.
+USER root
+RUN chown -R 1000:1000 /etc/nginx/conf.d /usr/share/nginx/html
+USER 1000
+EXPOSE 8080
 
 # Runs the timestamped migrations (TypeScript via @swc-node/register) and exits.
 FROM build AS migration

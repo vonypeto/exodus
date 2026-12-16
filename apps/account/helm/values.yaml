@@ -17,7 +17,8 @@ env:
   AUTH_JWKS_URL: http://auth/.well-known/jwks.json
 
 # Secret settings, created outside the chart (Infisical, External Secrets, sealed secrets…):
-# ACCOUNT_MONGODB_URI, EVENT_STORE_MONGODB_URI, KAFKA_BROKERS, REDIS_ENDPOINT, REDLOCK_REDIS_ENDPOINTS.
+# ACCOUNT_MONGODB_URI, EVENT_STORE_MONGODB_URI, KAFKA_BROKERS, REDIS_ENDPOINT, REDLOCK_REDIS_ENDPOINTS,
+# and optionally the predefined backoffice admin: BOOTSTRAP_ADMIN_EMAIL, _USERNAME, _PASSWORD.
 existingSecret: account-secrets
 
 # Public HTTP entry for the `app` workload (off by default). EKS example: deploy/aws/values-aws.yaml.
