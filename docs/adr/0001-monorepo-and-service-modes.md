@@ -13,7 +13,8 @@ different runtime roles: HTTP API, Kafka consumers, projections, which scale dif
 - Nx + pnpm monorepo: `apps/*` (deployables), `packages/*` (`@exodus/*` libraries), path aliases in
   `tsconfig.base.json` as the single source of truth.
 - Each service builds to **one bundle** (`tools/rollup/service.config.mjs`) and is started with
-  `--mode app | async | projection` through `runService()` from `@exodus/nestjs-infra`.
+  `--mode app | asyncevent | projection` from a `main.ts` with a `bootstrap()` that has one
+  block per mode, options in `src/program.ts`) using helpers from `@exodus/nestjs-infra`.
 
 ## Alternatives considered
 

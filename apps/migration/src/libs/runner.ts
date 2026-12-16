@@ -2,7 +2,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { MigrationContext, MigrationModule, MigrationStore } from './types';
 
-/** Opexa convention: `<unix-timestamp>-<kebab-case-name>.ts`, applied in timestamp order. */
+/** File names are `<unix-timestamp>-<kebab-case-name>.ts`, applied in timestamp order. */
 export const MIGRATION_FILE = /^(\d{10})-([a-z0-9]+(?:-[a-z0-9]+)*)\.ts$/;
 
 export type Loader = (file: string) => Promise<MigrationModule>;

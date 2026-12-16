@@ -3,8 +3,9 @@ import { joser } from '@exodus/joser';
 import { Queue } from 'bullmq';
 import { Producer } from 'kafkajs';
 import { dispatch } from './dispatch';
-import { Tokens } from './tokens';
-import type { AsyncEvent, AsyncEventDispatcherModuleOptions } from './types';
+import { Tokens } from './libs/tokens';
+import type { AsyncEventDispatcherModuleOptions } from './libs/config';
+import type { AsyncEvent } from './libs/types';
 
 export class AsyncEventDispatcherService {
   constructor(

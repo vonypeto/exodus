@@ -1,20 +1,20 @@
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'crypto';
 import { promisify } from 'util';
+import {
+  DEFAULT_SCRYPT_PARAMS,
+  SCRYPT_KEY_LENGTH as KEY_LENGTH,
+  SCRYPT_SALT_LENGTH as SALT_LENGTH,
+} from './libs/config';
+import type { ScryptParams } from './libs/config';
 
 const scrypt = promisify(scryptCallback) as (
   password: string,
   salt: Buffer,
   keyLength: number,
-  options: { N: number; r: number; p: number; maxmem: number }
+  options: ScryptParams & { maxmem: number }
 ) => Promise<Buffer>;
 
-/** OWASP-recommended scrypt baseline (N=2^17, r=8, p=1). */
-export const DEFAULT_SCRYPT_PARAMS = { N: 2 ** 17, r: 8, p: 1 };
-const KEY_LENGTH = 64;
-const SALT_LENGTH = 16;
 const PREFIX = 'scrypt';
-
-type ScryptParams = { N: number; r: number; p: number };
 
 /**
  * Password hashing with Node's built-in scrypt (no native modules).

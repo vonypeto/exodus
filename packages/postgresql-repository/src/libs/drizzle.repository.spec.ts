@@ -30,8 +30,8 @@ async function setupPostgresFixture(): Promise<ContractFixture> {
   // const client = new PGlite();
   // await client.exec(`
   //   CREATE TABLE contract_items (
-  //     id text PRIMARY KEY,
-  //     owner text NOT NULL,
+  //     id text COLLATE "C" PRIMARY KEY,
+  //     owner text COLLATE "C" NOT NULL,
   //     name text NOT NULL UNIQUE,
   //     score integer NOT NULL,
   //     created_at timestamptz NOT NULL,

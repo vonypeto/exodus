@@ -17,11 +17,11 @@
         "command": "nodemon --watch apps/auth/src --watch packages --ext ts --exec \"node --env-file=.env -r @swc-node/register -r tsconfig-paths/register apps/auth/src/main.ts --mode app\""
       }
     },
-    "dev:async": {
+    "dev:asyncevent": {
       "executor": "nx:run-commands",
       "continuous": true,
       "options": {
-        "command": "nodemon --watch apps/auth/src --watch packages --ext ts --exec \"node --env-file=.env -r @swc-node/register -r tsconfig-paths/register apps/auth/src/main.ts --mode async\""
+        "command": "nodemon --watch apps/auth/src --watch packages --ext ts --exec \"node --env-file=.env -r @swc-node/register -r tsconfig-paths/register apps/auth/src/main.ts --mode asyncevent\""
       }
     },
     "start": {

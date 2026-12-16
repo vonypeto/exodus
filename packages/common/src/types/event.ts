@@ -3,15 +3,12 @@ export enum AggregateType {
 }
 
 /**
- * Event type ids are persisted in the event store: never renumber or reuse one.
- * Retired ids stay listed (and unused) so nobody reassigns them.
+ * Event type ids are persisted in the event store. Once an id has been
+ * deployed, never renumber or reuse it: add a new event type instead, and
+ * keep handling the old one until every stored event of that type is gone.
  */
 export enum EventType {
   MemberAccountCreated = (AggregateType.Account << 8) | 1,
-  /** @deprecated v0 payload contained a password; superseded by MemberAccountProfileUpdated. */
-  MemberAccountUpdated = (AggregateType.Account << 8) | 2,
-  /** @deprecated superseded by MemberAccountStatusChanged (status DELETED). */
-  MemberAccountDeleted = (AggregateType.Account << 8) | 3,
-  MemberAccountProfileUpdated = (AggregateType.Account << 8) | 4,
-  MemberAccountStatusChanged = (AggregateType.Account << 8) | 5,
+  MemberAccountProfileUpdated = (AggregateType.Account << 8) | 2,
+  MemberAccountStatusChanged = (AggregateType.Account << 8) | 3,
 }

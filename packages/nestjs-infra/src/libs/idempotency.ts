@@ -12,7 +12,7 @@ import { Reflector } from '@nestjs/core';
 import { Joser } from '@scaleforge/joser';
 import type { Request } from 'express';
 import Redis from 'ioredis';
-import Redlock from 'redlock';
+import { Redlock } from '@sesamecare-oss/redlock';
 import { from, lastValueFrom, Observable } from 'rxjs';
 import { idempotency } from '@exodus/idempotency';
 import { InfraTokens } from './tokens';

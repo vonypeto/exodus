@@ -1,7 +1,7 @@
 import { Injectable, Optional, Inject, Global } from '@nestjs/common';
 import { Tokens } from './tokens';
-import type { ConfigModuleOptions } from './types';
-import yaml from 'yamljs';
+import type { ConfigModuleOptions } from './config';
+import { parse as parseYaml } from 'yaml';
 
 export class MissingConfigError extends Error {
   constructor(key: string) {
@@ -82,7 +82,7 @@ export class ConfigService {
     }
   ): object | undefined {
     try {
-      return yaml.parse(this.get(key));
+      return parseYaml(this.get(key));
     } catch (err) {
       if (opts?.optional && err instanceof MissingConfigError) {
         return undefined;

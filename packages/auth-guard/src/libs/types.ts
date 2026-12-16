@@ -1,4 +1,3 @@
-import type { JWTVerifyGetKey } from 'jose';
 import { ObjectId } from '@exodus/object-id';
 import { AccountRole } from '@exodus/common';
 
@@ -16,17 +15,3 @@ export type AccessTokenClaims = {
   roles: AccountRole[];
   typ: 'access';
 };
-
-export type AuthGuardModuleOptions = {
-  /** Resolves the verification key: `createRemoteJWKSet(url)` or `createLocalJWKSet(jwks)`. */
-  keys: JWTVerifyGetKey;
-  issuer: string;
-  audience: string;
-};
-
-export const AuthGuardTokens = {
-  Options: Symbol('AuthGuardModuleOptions'),
-};
-
-export const ACCESS_TOKEN_ALGORITHM = 'ES256';
-export const INTERNAL_API_KEY_HEADER = 'x-internal-api-key';

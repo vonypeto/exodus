@@ -1,9 +1,7 @@
 import Redis from 'ioredis';
-import { TooManyAttemptsError } from '../auth/libs/errors';
-
-export type ThrottleSettings = { maxAttempts: number; windowSeconds: number };
-
-export const DEFAULT_THROTTLE: ThrottleSettings = { maxAttempts: 5, windowSeconds: 15 * 60 };
+import { DEFAULT_THROTTLE } from './libs/config';
+import type { ThrottleSettings } from './libs/config';
+import { TooManyAttemptsError } from '@exodus/common';
 
 /** Limits failed sign-in attempts per identifier (brute-force protection). */
 export interface LoginThrottler {

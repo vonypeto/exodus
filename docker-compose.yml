@@ -110,7 +110,7 @@ services:
     image: exodus/auth:latest
     profiles: [services]
     depends_on: [auth]
-    command: ["--mode", "async"]
+    command: ["--mode", "asyncevent"]
     environment:
       <<: *service-env
       AUTH_MONGODB_URI: mongodb://mongodb:27017/auth
@@ -141,7 +141,7 @@ services:
     image: exodus/account:latest
     profiles: [services]
     depends_on: [account]
-    command: ["--mode", "async"]
+    command: ["--mode", "asyncevent"]
     environment:
       <<: *service-env
       ACCOUNT_MONGODB_URI: mongodb://mongodb:27017/account

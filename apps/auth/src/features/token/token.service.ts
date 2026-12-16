@@ -1,5 +1,4 @@
-import { Logger } from '@nestjs/common';
-import { KeyObject, createPublicKey, randomUUID } from 'crypto';
+import { createPublicKey, randomUUID } from 'crypto';
 import {
   JSONWebKeySet,
   JWK,
@@ -7,22 +6,12 @@ import {
   SignJWT,
   createLocalJWKSet,
   exportJWK,
-  generateKeyPair,
-  importPKCS8,
 } from 'jose';
 import { ConfigService } from '@exodus/config';
-import { ACCESS_TOKEN_ALGORITHM, AccessTokenClaims } from '@exodus/auth-guard';
-
-export type TokenServiceOptions = {
-  privateKey: KeyObject;
-  keyId: string;
-  issuer: string;
-  audience: string;
-  accessTokenTtlSeconds: number;
-};
-
-const DEFAULT_ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
-const ACCESS_TOKEN_TYPE = 'at+jwt';
+import { ACCESS_TOKEN_ALGORITHM, ACCESS_TOKEN_JWT_TYPE } from '@exodus/auth-guard';
+import type { AccessTokenClaims } from '@exodus/auth-guard';
+import { tokenServiceOptionsFromConfig } from './libs/config';
+import type { TokenServiceOptions } from './libs/config';
 
 /**
  * Signs access tokens (ES256) and publishes the public key as a JWKS so other
@@ -45,29 +34,9 @@ export class TokenService {
     return new TokenService(options, publicJwk);
   }
 
-  /** Reads `AUTH_JWT_PRIVATE_KEY` (PKCS#8 PEM); generates an ephemeral key in development. */
+  /** Builds the service from configuration (see `libs/config.ts`). */
   static async fromConfig(config: ConfigService): Promise<TokenService> {
-    const pem = config.getString('AUTH_JWT_PRIVATE_KEY', { optional: true });
-    const production = config.getString('NODE_ENV', { optional: true }) === 'production';
-    if (!pem && production) throw new Error('AUTH_JWT_PRIVATE_KEY is required in production');
-
-    let privateKey: KeyObject;
-    if (pem) {
-      privateKey = (await importPKCS8(pem.replace(/\\n/g, '\n'), ACCESS_TOKEN_ALGORITHM)) as KeyObject;
-    } else {
-      new Logger(TokenService.name).warn('AUTH_JWT_PRIVATE_KEY not set: using an ephemeral key');
-      privateKey = (await generateKeyPair(ACCESS_TOKEN_ALGORITHM)).privateKey as KeyObject;
-    }
-
-    return TokenService.create({
-      privateKey,
-      keyId: config.getString('AUTH_JWT_KEY_ID', { optional: true }) ?? 'auth-1',
-      issuer: config.getString('AUTH_JWT_ISSUER') as string,
-      audience: config.getString('AUTH_JWT_AUDIENCE') as string,
-      accessTokenTtlSeconds:
-        config.getNumber('AUTH_ACCESS_TOKEN_TTL_SECONDS', { optional: true }) ??
-        DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
-    });
+    return TokenService.create(await tokenServiceOptionsFromConfig(config));
   }
 
   get accessTokenTtlSeconds() {
@@ -96,7 +65,7 @@ export class TokenService {
       .setProtectedHeader({
         alg: ACCESS_TOKEN_ALGORITHM,
         kid: this.options.keyId,
-        typ: ACCESS_TOKEN_TYPE,
+        typ: ACCESS_TOKEN_JWT_TYPE,
       })
       .setSubject(claims.sub)
       .setIssuer(this.options.issuer)

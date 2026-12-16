@@ -5,4 +5,5 @@ skill does it for you).
 
 | Date | Topic | Status |
 |---|---|---|
+| 2026-12-16 | [Service conventions, generalized filters, keyset pagination, scaling](2026-12-16-conventions-and-scaling.md) | Ready for review |
 | 2026-12-16 | [Boilerplate foundation: auth + account, Mongo/Postgres repositories, docs, agent setup](2026-12-16-boilerplate-foundation.md) | Ready for review |

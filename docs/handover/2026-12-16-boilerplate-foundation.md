@@ -6,7 +6,7 @@
 
 Turned the half-finished `agent`/`auth` code into a clean boilerplate: an event-sourced **account** service,
 a new secure **auth** service, separate **MongoDB** (active) and **PostgreSQL** repository components behind one
-contract, an Opexa-style **migration** app, shared infrastructure packages (DRY), tests, full `docs/`, and
+contract, a timestamped **migration** app, shared infrastructure packages (DRY), tests, full `docs/`, and
 AI-agent configuration with project skills plus skills.sh-managed external skills.
 
 ## What changed

@@ -1,14 +1,21 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ObjectId } from '@exodus/object-id';
 import { DuplicateKeyError } from '@exodus/repository';
-import { AccountRole } from '@exodus/common';
+import {
+  AccountDisabledError,
+  AccountRole,
+  AccountServiceUnavailableError,
+  IdentityTakenError,
+  InvalidCredentialsError,
+  InvalidRefreshTokenError,
+} from '@exodus/common';
 import type { AccountClient } from '../account-client/account-client';
-import { Credential, CredentialStatus } from '../credential/credential.types';
+import { Credential, CredentialStatus } from '../credential/repositories/credential.repository';
 import type { CredentialRepository } from '../credential/repositories/credential.repository';
 import type { LoginThrottler } from '../login-throttle/login-throttler';
 import { PasswordHasher } from '../password/password-hasher';
 import type { SessionRepository } from '../session/repositories/session.repository';
-import type { Session } from '../session/session.types';
+import type { Session } from '../session/repositories/session.repository';
 import {
   createRefreshSecret,
   formatRefreshToken,
@@ -17,21 +24,14 @@ import {
   refreshSecretMatches,
 } from '../token/refresh-token';
 import { TokenService } from '../token/token.service';
+import type { AuthSettings } from './libs/config';
 import type {
-  AuthSettings,
   ClientInfo,
   LoginInput,
   Me,
   RegisterInput,
   TokenPair,
 } from './auth.types';
-import {
-  AccountDisabledError,
-  AccountServiceUnavailableError,
-  IdentityTakenError,
-  InvalidCredentialsError,
-  InvalidRefreshTokenError,
-} from './libs/errors';
 import { AuthTokens } from './libs/tokens';
 
 /** Authentication use cases: register, login, refresh, logout, me. */

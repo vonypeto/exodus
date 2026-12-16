@@ -12,12 +12,9 @@ import { joser } from '@exodus/joser';
 import { ObjectId } from '@exodus/object-id';
 import Redis, { Cluster } from 'ioredis';
 import { Consumer, Kafka, logLevel } from 'kafkajs';
-import { Tokens } from './tokens';
-import type {
-  AsyncEvent,
-  AsyncEventModuleOptions,
-  AsyncEventOptions,
-} from './types';
+import { Tokens } from './libs/tokens';
+import type { AsyncEventModuleOptions } from './libs/config';
+import type { AsyncEvent, AsyncEventOptions } from './libs/types';
 
 export type AsyncEventModuleAsyncOptions = Pick<ModuleMetadata, 'imports'> & {
   useFactory?: (

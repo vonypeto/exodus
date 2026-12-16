@@ -1,6 +1,6 @@
 import { joser } from '@exodus/joser';
 import { CompressionTypes, Producer } from 'kafkajs';
-import { AsyncEvent } from './types';
+import type { AsyncEvent } from './libs/types';
 import { Logger } from '@nestjs/common';
 
 export async function dispatch(

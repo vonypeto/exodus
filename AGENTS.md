@@ -15,12 +15,14 @@ Exodus is a **NestJS microservice boilerplate** in an Nx + pnpm monorepo:
   Arque event sourcing, config, object ids.
 
 Read [`docs/architecture/overview.md`](docs/architecture/overview.md) before changing structure.
+What to build and when it counts as done: [`docs/planning/`](docs/planning/README.md) (roadmap, epics,
+stories with acceptance criteria, technical analysis). Find or write the story before coding.
 
 ## Commands
 
 | Task | Command |
 |---|---|
-| Install | `pnpm install` (Node ≥ 22, pnpm ≥ 10) |
+| Install | `pnpm install` (Node ≥ 24 LTS, pnpm ≥ 10; `nvm use` reads `.nvmrc`) |
 | Typecheck everything | `pnpm typecheck` |
 | Unit + integration tests | `pnpm test` (MongoDB tests start an in-memory `mongod`; no Docker) |
 | One project / file | `pnpm test apps/auth` · `pnpm test path/to/file.spec.ts` |
@@ -38,12 +40,13 @@ Read [`docs/architecture/overview.md`](docs/architecture/overview.md) before cha
 2. **MongoDB and PostgreSQL are separate components; MongoDB is active.** Packages: `@exodus/mongodb-repository`
    and `@exodus/postgresql-repository`. Per feature: `repositories/<feature>.repository.ts` (interface only),
    `repositories/mongodb/` and `repositories/postgresql/`. The feature module lists the Mongo provider and a
-   commented Postgres provider side by side; `apps/*/src/libs/persistence.ts` does the same for database
-   modules. Keep both behaviourally identical — `packages/repository/src/testing/repository.contract.ts`
+   commented Postgres provider side by side; each entry module (`src/apps/*/*.module.ts`) does the same
+   inline for its database modules. Keep both behaviourally identical — `packages/repository/src/testing/repository.contract.ts`
    enforces it.
 3. **Never put secrets in events, logs or responses.** Event streams are immutable and fan out to every
    consumer. Passwords live only as scrypt hashes in `auth` credentials; refresh tokens only as SHA-256 hashes.
-4. **Event type ids are permanent.** Never renumber or reuse an `EventType` value; deprecate instead.
+4. **Event type ids are permanent once deployed.** Never renumber or reuse a deployed `EventType` value; add a
+   new event type and keep handling the old one until no stored event uses it.
 5. **Handlers must be idempotent.** Kafka delivers at least once; projections may replay.
 6. **`import type` for type-only imports used in decorated constructors/methods.** SWC emits decorator
    metadata; a non-type import of an interface breaks the Rollup bundle (see `docs/runbooks/troubleshooting.md`).
@@ -51,19 +54,32 @@ Read [`docs/architecture/overview.md`](docs/architecture/overview.md) before cha
    SQL in sync with the Drizzle schema (`repositories/postgresql/*.postgresql.repository.ts`) in the same change.
 8. **Cross-service calls** go through an interface (e.g. `AccountClient`) with timeout + retry, and target
    idempotent endpoints. Service-to-service routes live under `/internal/*` and use `InternalApiKeyGuard`.
+9. **Always validate, never assume.** Builder self-check → independent review (`code-reviewer` sub-agent,
+   briefed with the diff and requirements, not conclusions) → QA with real-run proof; at least two review
+   rounds for anything that ships. Cite evidence (`file:line`, command output); mark guesses "(hypothesis)"
+   and unchecked items "(unverified)". Same failure twice → re-plan. See `docs/guides/validation.md`
+   and the `validate-change` skill.
 
 ## Code style (summary — full guide in `docs/guides/coding-standards.md`)
 
-- Feature folders: `features/<feature>/{<feature>.service.ts, <feature>.module.ts, repositories/, libs/}`.
-- One reason to change per class; controllers translate HTTP ↔ use cases; domain errors are mapped to HTTP
-  by an exception filter, never thrown as `HttpException` from services.
+- Layout: entry apps in `src/apps/<mode>/`, `src/program.ts` + `src/main.ts`, features in
+  `features/<feature>/{<feature>.service.ts, <feature>-query.service.ts, <feature>.module.ts, repositories/, libs/}`,
+  integration tests in `apps/<svc>/tests/<entry-app>/`.
+- `libs/tokens.ts` holds DI tokens, `libs/config.ts` holds options types, defaults and config keys.
+  Entity types live in the repository file (`repositories/<feature>.repository.ts`).
+- One reason to change per class; controllers translate HTTP ↔ use cases and dispatch integration events;
+  features never dispatch. Errors extend `DomainError`; the global `AllExceptionsFilter` maps them.
+- Lists use `repository.connection()` (keyset), filters use the word-based vocabulary
+  (`docs/guides/repository-filtering-and-scaling.md`); every query needs a matching index + migration.
 - Intention-revealing names, no magic numbers (named constants), no commented-out code except the
   deliberate Mongo/Postgres switch blocks, no `console.log` (use Nest `Logger`).
 - Add or update tests with every behaviour change: unit (in-memory fakes) first, integration for HTTP/DB.
 
 ## Definition of done
 
-- [ ] `pnpm typecheck` and `pnpm test` pass; new behaviour has tests.
+- [ ] `pnpm typecheck`, `pnpm lint` and `pnpm test` pass; new behaviour has a test that failed first.
+- [ ] Validated with the `validate-change` loop: independent review (2+ rounds when it ships) and real-run
+      proof (e.g. contract suite on Mongo **and** PGlite, built bundle booted); the report lists what is unverified.
 - [ ] Docs updated when behaviour, configuration or architecture changed (`docs/`, ADR if a decision was made).
 - [ ] `.env.sample` updated for new configuration keys.
 - [ ] A handover note in `docs/handover/` for multi-session or multi-person work (template provided).

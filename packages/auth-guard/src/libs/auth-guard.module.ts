@@ -1,10 +1,10 @@
 import { DynamicModule, FactoryProvider, Module, ModuleMetadata } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { createRemoteJWKSet } from 'jose';
 import { ConfigService } from '@exodus/config';
+import { AuthGuardModuleOptions, remoteJwksOptions } from './config';
 import { InternalApiKeyGuard } from './internal-api-key.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
-import { AuthGuardModuleOptions, AuthGuardTokens } from './types';
+import { AuthGuardTokens } from './tokens';
 
 export type AuthGuardModuleAsyncOptions = Pick<ModuleMetadata, 'imports'> & {
   useFactory: (
@@ -42,11 +42,7 @@ export class AuthGuardModule {
   /** Verifies tokens with the auth service's `/.well-known/jwks.json`. */
   static forRemoteJwks(): DynamicModule {
     return AuthGuardModule.forRootAsync({
-      useFactory: (config: ConfigService) => ({
-        keys: createRemoteJWKSet(new URL(config.getString('AUTH_JWKS_URL') as string)),
-        issuer: config.getString('AUTH_JWT_ISSUER') as string,
-        audience: config.getString('AUTH_JWT_AUDIENCE') as string,
-      }),
+      useFactory: remoteJwksOptions,
       inject: [ConfigService],
     });
   }

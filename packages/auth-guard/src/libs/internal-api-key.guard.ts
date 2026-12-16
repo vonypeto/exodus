@@ -7,7 +7,7 @@ import {
 import { timingSafeEqual } from 'crypto';
 import type { Request } from 'express';
 import { ConfigService } from '@exodus/config';
-import { INTERNAL_API_KEY_HEADER } from './types';
+import { AuthGuardConfigKeys, INTERNAL_API_KEY_HEADER } from './config';
 
 /**
  * Protects service-to-service routes (`/internal/*`) with a shared key from
@@ -20,7 +20,9 @@ export class InternalApiKeyGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
     const provided = Buffer.from(request.header(INTERNAL_API_KEY_HEADER) ?? '');
-    const expected = Buffer.from(this.config.getString('INTERNAL_API_KEY') ?? '');
+    const expected = Buffer.from(
+      this.config.getString(AuthGuardConfigKeys.InternalApiKey, { optional: true }) ?? ''
+    );
     const valid =
       expected.length > 0 &&
       provided.length === expected.length &&

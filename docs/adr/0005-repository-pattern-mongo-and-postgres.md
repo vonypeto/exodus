@@ -17,8 +17,9 @@ old Postgres repository created/altered tables at startup instead of using migra
   `InMemoryRepository` in the core package for tests. A shared contract test suite runs against each.
 - Per feature: `repositories/<feature>.repository.ts` (interface) with `mongodb/` and `postgresql/` subfolders.
 - The switch is explicit code, not a runtime flag: each feature module lists the Mongo provider and a
-  commented Postgres provider side by side; `libs/persistence.ts` lists both database modules.
-- Schemas change only through timestamped migrations (`apps/migration`, Opexa convention).
+  commented Postgres provider side by side; each entry module lists both database modules inline
+  (MongoDB active, PostgreSQL commented).
+- Schemas change only through timestamped migrations (`apps/migration`, `<unix-timestamp>-<name>.ts`).
 
 ## Alternatives considered
 

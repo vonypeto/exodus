@@ -9,7 +9,7 @@ export type SqlClient = {
 
 /**
  * Passed to every migration. Connections are opened lazily from environment
- * variables (like Opexa's migrations) and closed by the runner afterwards.
+ * variables and closed by the runner afterwards.
  */
 export type MigrationContext = {
   mongo(uriEnvKey: string): Promise<Connection>;

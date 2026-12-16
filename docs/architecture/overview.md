@@ -12,7 +12,7 @@ arc42-lite. Diagrams use Mermaid (C4 levels 1–3).
 | Secure by default | Hashed credentials, ES256 tokens + JWKS, refresh rotation, no secrets in events |
 | Scale reads/writes independently | One image per service, started in `app`, `async` or `projection` mode |
 
-Constraints: Node ≥ 22, TypeScript, NestJS 11, Nx + pnpm, Kafka-compatible broker (Redpanda), Redis.
+Constraints: Node ≥ 24 (LTS), TypeScript, NestJS 11, Nx + pnpm, Kafka-compatible broker (Redpanda), Redis.
 
 ## 2. System context (C4 L1)
 
@@ -75,7 +75,7 @@ flowchart TB
     R["Repository&lt;T&gt; (token)"]
     M["MongooseRepository"]
     D["DrizzleRepository"]
-    X["Clients / publishers<br/>(AccountClient, EventsPublisher)"]
+    X["Clients / publishers<br/>(AccountClient)"]
 
     C --> S
     H --> S
@@ -143,10 +143,10 @@ One Docker image per service (`dist/<service>`), deployed as several workloads w
 | Workload | Command | Scale |
 |---|---|---|
 | `auth` | `--mode app` | horizontally (stateless) |
-| `auth-async` | `--mode async` | ≤ partitions of `async-event-auth` |
+| `auth-asyncevent` | `--mode asyncevent` | ≤ partitions of `async-event-auth` |
 | `account` | `--mode app` | horizontally |
 | `account-projection` | `--mode projection --projections account` | ≤ partitions of its stream |
-| `account-async` | `--mode async` | ≤ partitions |
+| `account-asyncevent` | `--mode asyncevent` | ≤ partitions |
 | `migration` | `node -r @swc-node/register apps/migration/src/main.ts up` | one-off job per deploy |
 
 ## 7. Cross-cutting concepts

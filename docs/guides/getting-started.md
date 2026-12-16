@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js **≥ 22** (`nvm use 22`), pnpm **≥ 10** (`corepack enable`)
+- Node.js **≥ 24 LTS** (`nvm use`, reads `.nvmrc`), pnpm **≥ 10** (`corepack enable`)
 - Docker (only to run Kafka/Redis/MongoDB/PostgreSQL locally; tests don't need it)
 
 ## 1. Install and verify
@@ -43,7 +43,7 @@ Ports: Kafka `localhost:9192-9194`, Redis `6380`, MongoDB `27018`, PostgreSQL `5
 pnpm nx dev @exodus/auth                 # http://localhost:3002
 pnpm nx dev @exodus/account              # http://localhost:3001
 pnpm nx dev:projection @exodus/account   # builds the accounts read model
-pnpm nx dev:async @exodus/auth           # reacts to account status changes
+pnpm nx dev:asyncevent @exodus/auth           # reacts to account status changes
 ```
 
 ## 5. Try it

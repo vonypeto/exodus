@@ -1,6 +1,6 @@
 import { pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { DrizzleRepository, PostgresDatabase } from '@exodus/postgresql-repository';
-import { Credential } from '../../credential.types';
+import { Credential } from '../credential.repository';
 import type { CredentialRepository } from '../credential.repository';
 
 /**

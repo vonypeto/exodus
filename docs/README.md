@@ -1,26 +1,45 @@
 # Exodus documentation
 
-Structure follows a lightweight **arc42 + C4** layout with **ADRs** for decisions and **Diátaxis**-style
-separation of guides (how-to), reference (API) and explanation (architecture).
+Layout: **C4** diagrams for architecture, **ADRs** for decisions, and separate how-to guides, reference
+and planning. Pick the row that matches what you want to do.
 
-| Section | What's inside |
+## Start here
+
+| I want to… | Read |
 |---|---|
-| [architecture/overview.md](architecture/overview.md) | System context, containers, building blocks, runtime flows, deployment (C4 + Mermaid) |
-| [architecture/auth.md](architecture/auth.md) | Tokens, sessions, refresh rotation, JWKS, threat model |
-| [architecture/messaging.md](architecture/messaging.md) | Arque event sourcing, Kafka async events, Redis roles |
-| [architecture/data.md](architecture/data.md) | Repository pattern, MongoDB ↔ PostgreSQL components, migrations |
-| [adr/](adr/) | Architecture Decision Records (why things are the way they are) |
-| [guides/getting-started.md](guides/getting-started.md) | Install, infrastructure, run services, configuration |
-| [guides/coding-standards.md](guides/coding-standards.md) | Clean code, SOLID, DRY, project conventions |
-| [guides/adding-a-feature.md](guides/adding-a-feature.md) | Step-by-step feature with Mongo + Postgres repositories |
-| [guides/database-switching.md](guides/database-switching.md) | Switching a service from MongoDB to PostgreSQL |
-| [guides/testing.md](guides/testing.md) | Unit, contract and integration tests; what runs where |
-| [guides/ai-agents.md](guides/ai-agents.md) | AGENTS.md, CLAUDE.md, skills, sub-agents, skills.sh |
-| [runbooks/local-infrastructure.md](runbooks/local-infrastructure.md) | Docker stack, ports, resetting data |
-| [runbooks/troubleshooting.md](runbooks/troubleshooting.md) | Known failure modes and fixes |
-| [api/auth.md](api/auth.md) · [api/account.md](api/account.md) | HTTP API reference |
-| [handover/](handover/README.md) | Session handover notes (newest first) and template |
-| [plan/](plan/) | Implementation plans |
+| Know what to build and when it is done | [planning/README.md](planning/README.md) → [roadmap](planning/roadmap.md) → epics |
+| Run the services locally | [guides/getting-started.md](guides/getting-started.md) |
+| Understand the system | [architecture/overview.md](architecture/overview.md) (C4 context, containers, flows) |
+| Pick up someone else's work | [handover/](handover/README.md) (newest first) |
 
-**Keeping docs current** is part of the definition of done (see `AGENTS.md`). The `handover` skill and
-`docs-writer` sub-agent automate most of it.
+## Understand
+
+| Topic | Document |
+|---|---|
+| Auth: tokens, sessions, refresh rotation, JWKS, threat model | [architecture/auth.md](architecture/auth.md) |
+| Event sourcing, Kafka async events, Redis | [architecture/messaging.md](architecture/messaging.md) |
+| Repositories, MongoDB ↔ PostgreSQL, migrations | [architecture/data.md](architecture/data.md) |
+| Why things are the way they are | [adr/](adr/) |
+| HTTP API reference | [api/auth.md](api/auth.md) · [api/account.md](api/account.md) |
+
+## Build
+
+| Task | Document |
+|---|---|
+| Add a feature | `nestjs-feature` skill ([SKILL.md](../.claude/skills/nestjs-feature/SKILL.md)); event-sourced: `event-sourcing` skill |
+| Write code the house way (SOLID, DRY, errors, logging, layout) | [guides/coding-standards.md](guides/coding-standards.md) |
+| Query data: filters, cursor pages, indexes, scaling | [guides/repository-filtering-and-scaling.md](guides/repository-filtering-and-scaling.md) |
+| Test: unit, contract, integration fixtures | [guides/testing.md](guides/testing.md) |
+| Prove a change works before calling it done | [guides/validation.md](guides/validation.md) |
+| Switch a service to PostgreSQL | [guides/database-switching.md](guides/database-switching.md) |
+| Work with AI agents, skills and sub-agents | [guides/ai-agents.md](guides/ai-agents.md) |
+
+## Operate
+
+| Task | Document |
+|---|---|
+| Local Docker stack, ports, resetting data | [runbooks/local-infrastructure.md](runbooks/local-infrastructure.md) |
+| Known failures and fixes | [runbooks/troubleshooting.md](runbooks/troubleshooting.md) |
+
+**Keeping docs current** is part of the definition of done (see `AGENTS.md`): update the story status, the
+affected guide and, for multi-session work, a handover note.

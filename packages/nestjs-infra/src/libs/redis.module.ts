@@ -6,19 +6,15 @@ import {
 } from '@nestjs/common';
 import { Joser } from '@scaleforge/joser';
 import Redis from 'ioredis';
-import Redlock from 'redlock';
+import { Redlock } from '@sesamecare-oss/redlock';
 import { ConfigService } from '@exodus/config';
+import {
+  REDLOCK_SETTINGS,
+  RedisConfigKeys,
+  connectRedis,
+  redlockClients,
+} from './config/redis.config';
 import { InfraTokens } from './tokens';
-
-function connectRedis(endpoint: string, config: ConfigService) {
-  return new Redis(endpoint, {
-    username: config.getString('REDIS_USERNAME', { optional: true }),
-    password: config.getString('REDIS_PASSWORD', { optional: true }),
-    enableReadyCheck: true,
-    lazyConnect: false,
-    maxRetriesPerRequest: 3,
-  });
-}
 
 /**
  * Redis component: one data client (`InfraTokens.Redis`) and a Redlock
@@ -39,25 +35,13 @@ export class RedisModule implements OnApplicationShutdown {
         {
           provide: InfraTokens.Redis,
           useFactory: (config: ConfigService) =>
-            connectRedis(config.getString('REDIS_ENDPOINT'), config),
+            connectRedis(config.getString(RedisConfigKeys.Endpoint) as string, config),
           inject: [ConfigService],
         },
         {
           provide: InfraTokens.Redlock,
           useFactory: (config: ConfigService) =>
-            new Redlock(
-              config
-                .getString('REDLOCK_REDIS_ENDPOINTS')
-                .split(',')
-                .map((endpoint) => connectRedis(endpoint.trim(), config)),
-              {
-                automaticExtensionThreshold: 250,
-                retryCount: 10,
-                driftFactor: 0.01,
-                retryDelay: 200,
-                retryJitter: 200,
-              }
-            ),
+            new Redlock(redlockClients(config), REDLOCK_SETTINGS),
           inject: [ConfigService],
         },
         { provide: Joser, useFactory: () => new Joser() },

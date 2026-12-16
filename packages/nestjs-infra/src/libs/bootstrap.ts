@@ -1,43 +1,66 @@
-import { INestApplicationContext, Logger, Type } from '@nestjs/common';
+import {
+  INestApplication,
+  INestApplicationContext,
+  ShutdownSignal,
+  Type,
+} from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Command } from 'commander';
 import { writeFileSync } from 'fs';
 import path from 'path';
+import { NestLogger } from '@exodus/logger';
 import { configureHttpApp } from './http';
 
-export type ServiceMode = 'app' | 'async' | 'projection';
+/**
+ * Building blocks for each service's `main.ts` (one bundle, one `bootstrap()`
+ * with an `if (options.mode === …)` block per mode). The blocks
+ * live here so every service starts, shuts down and reports health the same way.
+ */
 
-export type ServiceDefinition = {
-  /** Service name used in logs and consumer group ids. */
-  name: string;
-  /** HTTP API module (mode `app`). */
-  app?: Type<unknown>;
-  /** Async-event consumer module (mode `async`). */
-  async?: Type<unknown>;
-  /** Projection modules by id (mode `projection --projections <id...>`). */
-  projections?: Record<string, Type<unknown>>;
-  defaultPort?: number;
-};
+/** Process modes: HTTP API, async-event consumers, Arque projections. */
+export const ServiceMode = {
+  App: 'app',
+  AsyncEvent: 'asyncevent',
+  Projection: 'projection',
+} as const;
 
-type CliOptions = { mode: ServiceMode; projections: string[] };
+export type ServiceMode = (typeof ServiceMode)[keyof typeof ServiceMode];
 
-const DEFAULT_PORT = 3000;
+export type ServiceOptions = { mode: ServiceMode; projections: string[] };
+
+/** Kubernetes sends SIGTERM; local Ctrl+C sends SIGINT. */
+export const SHUTDOWN_SIGNALS = [
+  ShutdownSignal.SIGHUP,
+  ShutdownSignal.SIGINT,
+  ShutdownSignal.SIGTERM,
+];
+
 const HEALTH_FILE = './health';
 
-function parseCli(argv: string[]): CliOptions {
-  const program = new Command()
-    .option('-m, --mode <mode>', 'app | async | projection', process.env['MODE'] ?? 'app')
+/** `--mode <app|asyncevent|projection> [--projections a,b]` (or `MODE` / `PROJECTIONS` env). */
+export function parseServiceOptions(argv: string[] = process.argv): ServiceOptions {
+  const modes = Object.values(ServiceMode).join(' | ');
+  const options = new Command()
+    .option('-m, --mode <mode>', modes, process.env['MODE'] ?? ServiceMode.App)
     .option(
       '-p, --projections <ids...>',
       'projections to start',
       process.env['PROJECTIONS']?.split(',') ?? []
     )
     .allowUnknownOption()
-    .parse(argv);
-  return program.opts<CliOptions>();
+    .parse(argv)
+    .opts<ServiceOptions>();
+
+  if (!(Object.values(ServiceMode) as string[]).includes(options.mode)) {
+    throw new Error(`unknown mode '${options.mode}', expected ${modes}`);
+  }
+  return {
+    mode: options.mode,
+    projections: options.projections.flatMap((id) => id.split(',')).filter(Boolean),
+  };
 }
 
-/** Signals readiness to file-based Kubernetes/Docker probes. */
+/** Readiness signal for file-based Kubernetes/Docker probes (non-HTTP modes). */
 export function writeHealthFile() {
   try {
     writeFileSync(path.resolve(process.cwd(), HEALTH_FILE), 'OK');
@@ -46,54 +69,37 @@ export function writeHealthFile() {
   }
 }
 
-async function startContext(module: Type<unknown>): Promise<INestApplicationContext> {
-  const context = await NestFactory.createApplicationContext(module);
-  context.enableShutdownHooks();
+/**
+ * Creates, configures and starts an HTTP app; returns it once listening.
+ * Framework logs are buffered until `@exodus/logger` is installed, so every
+ * line uses one format (text locally, JSON in production).
+ */
+export async function startHttpApp(
+  module: Type<unknown>,
+  options: { service: string; port: number }
+): Promise<INestApplication> {
+  const app = await NestFactory.create(module, { bufferLogs: true });
+  app.useLogger(new NestLogger(options.service));
+  app.enableShutdownHooks(SHUTDOWN_SIGNALS);
+  configureHttpApp(app);
+  await app.listen(options.port);
+  return app;
+}
+
+/** Starts a module without HTTP (consumers, projections), with the same logger. */
+export async function startApplicationContext(
+  module: Type<unknown>,
+  options: { service: string }
+): Promise<INestApplicationContext> {
+  const context = await NestFactory.createApplicationContext(module, { bufferLogs: true });
+  context.useLogger(new NestLogger(options.service));
+  context.enableShutdownHooks(SHUTDOWN_SIGNALS);
   await context.init();
   return context;
 }
 
-/**
- * Starts one process of a service in the requested mode.
- *
- * `node main.js --mode app`                      HTTP API
- * `node main.js --mode async`                    async-event consumers
- * `node main.js --mode projection -p account`    Arque projections
- */
-export async function runService(service: ServiceDefinition, argv = process.argv) {
-  const logger = new Logger(service.name);
-  const options = parseCli(argv);
-
-  switch (options.mode) {
-    case 'app': {
-      if (!service.app) throw new Error(`${service.name} has no 'app' mode`);
-      const app = await NestFactory.create(service.app);
-      configureHttpApp(app);
-      const port = Number(process.env['PORT'] ?? service.defaultPort ?? DEFAULT_PORT);
-      await app.listen(port);
-      logger.log(`HTTP listening on :${port}`);
-      break;
-    }
-    case 'async': {
-      if (!service.async) throw new Error(`${service.name} has no 'async' mode`);
-      await startContext(service.async);
-      logger.log('async-event consumers started');
-      break;
-    }
-    case 'projection': {
-      const available = service.projections ?? {};
-      const ids = options.projections.length > 0 ? options.projections : Object.keys(available);
-      for (const id of ids) {
-        const module = available[id];
-        if (!module) throw new Error(`unknown projection: ${id}`);
-        await startContext(module);
-        logger.log(`projection started: ${id}`);
-      }
-      break;
-    }
-    default:
-      throw new Error(`unknown mode: ${String(options.mode)}`);
-  }
-
-  writeHealthFile();
+/** `PORT` env, else the service default. */
+export function httpPort(defaultPort: number): number {
+  const port = Number.parseInt(process.env['PORT'] ?? '', 10);
+  return Number.isFinite(port) ? port : defaultPort;
 }

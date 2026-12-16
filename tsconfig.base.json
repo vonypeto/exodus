@@ -58,6 +58,9 @@
       "@exodus/joser": [
         "packages/joser/src/index.ts"
       ],
+      "@exodus/logger": [
+        "packages/logger/src/index.ts"
+      ],
       "@exodus/mongodb-repository": [
         "packages/mongodb-repository/src/index.ts"
       ],
@@ -81,6 +84,9 @@
       ],
       "@exodus/shared": [
         "packages/shared/src/index.ts"
+      ],
+      "@exodus/testing": [
+        "packages/testing/src/index.ts"
       ]
     }
   }

@@ -1,4 +1,4 @@
-import Redlock from 'redlock';
+import { Redlock } from '@sesamecare-oss/redlock';
 
 export type RedisLike = {
   get(key: string): Promise<string | null>;

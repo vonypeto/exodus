@@ -43,7 +43,8 @@ The `clean-code-review` skill applies this checklist automatically.
   HTTP conventions) — never copy a provider factory between apps.
 - Single source of truth: path aliases in `tsconfig.base.json` (Jest and Rollup read them), cross-service
   contracts in `@exodus/common`, config keys in `.env.sample`.
-- Repeated test setup becomes a fixture (`apps/auth/test/auth-test.fixture.ts`).
+- Repeated test setup becomes a fixture (`apps/auth/tests/app/fixture.ts`) and data generators
+  (`tests/helpers/generate-*.ts`).
 - Don't DRY coincidental similarity: two things that change for different reasons stay separate.
 
 ## Comments and docs
@@ -54,8 +55,21 @@ The `clean-code-review` skill applies this checklist automatically.
 
 ## Errors
 
-- Throw domain errors (`IdentityTakenError`) from services; map them once in an exception filter.
+- Errors extend `DomainError` (`@exodus/common`) with a `kind` and a stable `code`; services throw them.
+  The global `AllExceptionsFilter` (`@exodus/nestjs-infra`) maps kind → HTTP status and responds
+  `{ error: { code, message } }`. Register it per entry module with `AllExceptionsFilterProvider`.
 - Never swallow errors silently; if you intentionally ignore one (e.g. `DuplicateKeyError` on replay), say why.
+
+## Logging
+
+- Use `@exodus/logger`: `new Logger([SERVICE_NAME, 'Context']).info('account created', { account })`.
+  Nest's own logs and `new Logger(Context)` from `@nestjs/common` go through the same logger
+  (`NestLogger`, installed by `startHttpApp` / `startApplicationContext`).
+- Message = what happened, in lowercase; details go in the data object, never string-concatenated.
+- Secrets are redacted automatically (`password`, `token`, `secret`, `authorization`, `apiKey`, `*hash`…);
+  still never log request bodies wholesale.
+- `LOG_LEVEL` (`error|warn|info|verbose|debug`, default `info`) and `LOG_FORMAT` (`text` locally, `json`
+  in production for log aggregation).
 
 ## Folder structure
 
@@ -63,12 +77,18 @@ Feature-based, not type-based:
 
 ```
 apps/<service>/src/
-  app/            controllers, DTOs, exception filters (mode: app)
-  async/          async-event handlers (mode: async)
-  projections/    projection modules + handlers (mode: projection)
-  features/<x>/   service, module, types, repositories/{mongodb,postgresql}, libs/{tokens,errors}
-  libs/           service-level constants and persistence composition
-  main.ts         runService({...})
+  apps/app/                  controllers, DTOs (mode: app); dispatches integration events
+  apps/async-event/          <domain>-async-event.service.ts consumers (mode: asyncevent)
+  apps/<name>-projection/    module, handlers/<event>.handler.ts (one per event), libs/types.ts (mode: projection)
+  features/<x>/              <x>.service.ts (commands), <x>-query.service.ts (reads), module,
+                             repositories/{<x>.repository.ts (entity + interface), mongodb/, postgresql/},
+                             libs/{tokens.ts, config.ts}
+packages/common/src/errors/   DomainError base + every error class, one file per domain
+  libs/config.ts             SERVICE_NAME, DEFAULT_PORT, service config keys (database modules are inline
+                             in the entry modules: MongoDB active, PostgreSQL commented)
+  program.ts                 CLI options (`--mode`, `--projections`)
+  main.ts                    bootstrap(): one `if (options.mode === …)` block per mode
+apps/<service>/tests/        integration tests (see testing.md)
 ```
 
 ## TypeScript specifics

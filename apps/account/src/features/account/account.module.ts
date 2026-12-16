@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
-import { getConnectionToken } from '@nestjs/mongoose';
+import { MongoTokens } from '@exodus/mongodb-repository';
 import { Tokens as ArqueTokens } from '@exodus/nestjs-arque-module';
 // import { PostgresTokens } from '@exodus/postgresql-repository';
+import { AccountQueryService } from './account-query.service';
 import { AccountService } from './account.service';
 import { AccountAggregateFactory } from './aggregates/account.aggregate';
 import { AccountTokens } from './libs/tokens';
@@ -9,10 +10,11 @@ import { AccountMongoRepositoryFactory } from './repositories/mongodb/account.mo
 // import { AccountPostgresRepositoryFactory } from './repositories/postgresql/account.postgresql.repository';
 
 /**
- * Account feature: aggregate + read-model repository + use cases.
+ * Account feature: aggregate (write side) + read-model repository (query side).
  *
  * Persistence: MongoDB is active. To use PostgreSQL, swap the repository
- * provider below and the database module in `libs/persistence.ts`.
+ * provider below and the database modules in the entry modules
+ * (`src/apps/app/app.module.ts`, `src/apps/account-projection/account-projection.module.ts`).
  */
 @Module({
   providers: [
@@ -25,7 +27,7 @@ import { AccountMongoRepositoryFactory } from './repositories/mongodb/account.mo
     {
       provide: AccountTokens.Repository,
       useFactory: AccountMongoRepositoryFactory,
-      inject: [getConnectionToken()],
+      inject: [MongoTokens.Connection],
     },
     // --- PostgreSQL ---------------------------------------------------------
     // {
@@ -34,7 +36,8 @@ import { AccountMongoRepositoryFactory } from './repositories/mongodb/account.mo
     //   inject: [PostgresTokens.Database],
     // },
     AccountService,
+    AccountQueryService,
   ],
-  exports: [AccountService, AccountTokens.Repository],
+  exports: [AccountService, AccountQueryService, AccountTokens.Repository],
 })
 export class AccountModule {}

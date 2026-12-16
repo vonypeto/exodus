@@ -1,6 +1,6 @@
 import { index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { DrizzleRepository, PostgresDatabase } from '@exodus/postgresql-repository';
-import { Session } from '../../session.types';
+import { Session } from '../session.repository';
 import type { SessionRepository } from '../session.repository';
 
 /**

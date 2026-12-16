@@ -2,29 +2,47 @@
 import {
   SQL,
   and,
-  asc,
   count,
-  desc,
   eq,
   getTableColumns,
+  ilike,
   inArray,
   isNotNull,
   isNull,
+  like,
   ne,
+  notInArray,
+  or,
+  sql,
 } from 'drizzle-orm';
 import type { PgColumn, PgDatabase, PgTable } from 'drizzle-orm/pg-core';
 import { ObjectId } from '@exodus/object-id';
 import {
+  Connection,
+  ConnectionOptions,
+  CountOptions,
   DuplicateKeyError,
   Entity,
   EntityPatch,
   Filter,
-  FilterCondition,
+  FilterExpression,
+  FilterPredicate,
   FindManyOptions,
   Repository,
-  isFilterIn,
-  isFilterNotEqual,
+  escapeLike,
+  findConnection,
+  normalizeFilter,
 } from '@exodus/repository';
+
+/** Drizzle column types that hold collatable text. */
+const TEXT_COLUMN_TYPES: ReadonlySet<string> = new Set(['PgText', 'PgVarchar', 'PgChar']);
+
+const RANGE_SQL = {
+  greaterThan: '>',
+  greaterThanOrEqual: '>=',
+  lesserThan: '<',
+  lesserThanOrEqual: '<=',
+} as const;
 
 /** Any Drizzle PostgreSQL database (node-postgres in production, PGlite in tests). */
 export type PostgresDatabase = PgDatabase<any, any, any>;
@@ -40,12 +58,15 @@ export type DrizzleRepositoryOptions<T extends Entity> = {
 type Row = Record<string, unknown>;
 
 const PG_UNIQUE_VIOLATION = '23505';
+/** PostgreSQL allows 65 535 bind parameters per statement; stay well below. */
+const INSERT_BATCH_ROWS = 1_000;
 
 /**
  * PostgreSQL implementation of {@link Repository} built on Drizzle ORM.
  *
  * Mirrors `MongooseRepository`: entities use `ObjectId` natively and this class
- * is the only place that knows ids are stored as base58 `text` columns.
+ * is the only place that knows ids are stored as base58 `text COLLATE "C"`
+ * columns (byte order = time order, so keyset pagination uses the PK index).
  */
 export class DrizzleRepository<T extends Entity> implements Repository<T> {
   private readonly db: PostgresDatabase;
@@ -69,6 +90,21 @@ export class DrizzleRepository<T extends Entity> implements Repository<T> {
     }
   }
 
+  /** Multi-row inserts in batches; duplicates are skipped, then reported (same as MongoDB `ordered: false`). */
+  async createMany(entities: readonly T[]): Promise<void> {
+    let inserted = 0;
+    for (let start = 0; start < entities.length; start += INSERT_BATCH_ROWS) {
+      const batch = entities.slice(start, start + INSERT_BATCH_ROWS);
+      const rows = await this.db
+        .insert(this.table)
+        .values(batch.map((entity) => this.toRow(entity)) as any)
+        .onConflictDoNothing()
+        .returning({ id: this.column('id') });
+      inserted += rows.length;
+    }
+    if (inserted < entities.length) throw new DuplicateKeyError([]);
+  }
+
   async findById(id: ObjectId): Promise<T | null> {
     return this.findOne({ id } as Filter<T>);
   }
@@ -81,6 +117,7 @@ export class DrizzleRepository<T extends Entity> implements Repository<T> {
     filter: Filter<T> = {},
     options: FindManyOptions<T> = {}
   ): Promise<T[]> {
+    if (options.limit !== undefined && options.limit <= 0) return [];
     let query = this.db
       .select()
       .from(this.table as any)
@@ -93,7 +130,23 @@ export class DrizzleRepository<T extends Entity> implements Repository<T> {
     return rows.map((row) => this.fromRow(row));
   }
 
-  async count(filter: Filter<T> = {}): Promise<number> {
+  async connection(filter: Filter<T> = {}, options: ConnectionOptions = {}): Promise<Connection<T>> {
+    return findConnection((f, o) => this.findMany(f, o), filter, options);
+  }
+
+  async count(filter: Filter<T> = {}, options: CountOptions = {}): Promise<number> {
+    if (options.limit !== undefined && options.limit <= 0) return 0;
+    if (options.limit !== undefined) {
+      // COUNT over a LIMITed subquery stops scanning after `limit` rows.
+      const capped = this.db
+        .select({ one: sql`1` })
+        .from(this.table as any)
+        .where(this.toWhere(filter))
+        .limit(options.limit)
+        .as('capped');
+      const [result] = await this.db.select({ value: count() }).from(capped);
+      return Number(result?.value ?? 0);
+    }
     const [result] = await this.db
       .select({ value: count() })
       .from(this.table as any)
@@ -176,34 +229,76 @@ export class DrizzleRepository<T extends Entity> implements Repository<T> {
   }
 
   private toWhere(filter: Filter<T>): SQL | undefined {
-    const conditions: SQL[] = [];
-    for (const [field, condition] of Object.entries(filter) as Array<
-      [string, FilterCondition<unknown>]
-    >) {
-      if (condition === undefined) continue;
-      const column = this.column(field);
-      if (condition === null) {
-        conditions.push(isNull(column));
-      } else if (isFilterIn(condition)) {
-        const values = condition.$in.map((v) => this.toColumnValue(field, v));
-        conditions.push(inArray(column, values as unknown[]));
-      } else if (isFilterNotEqual(condition)) {
-        conditions.push(
-          condition.$ne === null
-            ? isNotNull(column)
-            : ne(column, this.toColumnValue(field, condition.$ne))
-        );
-      } else {
-        conditions.push(eq(column, this.toColumnValue(field, condition)));
-      }
-    }
-    return conditions.length > 0 ? and(...conditions) : undefined;
+    const expression = normalizeFilter(filter);
+    return expression.type === 'and' && expression.operands.length === 0
+      ? undefined
+      : this.compile(expression);
   }
 
+  private compile(expression: FilterExpression): SQL {
+    if (expression.type === 'predicate') return this.toCondition(expression);
+    const parts = expression.operands.map((operand) => this.compile(operand));
+    if (expression.type === 'and') return parts.length > 0 ? (and(...parts) as SQL) : sql`true`;
+    return parts.length > 0 ? (or(...parts) as SQL) : sql`false`;
+  }
+
+  /** Translates one normalized predicate; NULL handling matches MongoDB and in-memory. */
+  private toCondition({ field, operator, value }: FilterPredicate): SQL {
+    const column = this.column(field);
+    const toValue = (v: unknown) => this.toColumnValue(field, v);
+    switch (operator) {
+      case 'equal':
+        return value === null ? isNull(column) : eq(column, toValue(value));
+      case 'notEqual':
+        // SQL `<>` drops NULL rows; Mongo `$ne` keeps missing fields.
+        return value === null
+          ? isNotNull(column)
+          : (or(ne(column, toValue(value)), isNull(column)) as SQL);
+      case 'in': {
+        const values = (value as unknown[]).map(toValue);
+        return values.length > 0 ? inArray(column, values) : sql`false`;
+      }
+      case 'notIn': {
+        const values = (value as unknown[]).map(toValue);
+        return values.length > 0
+          ? (or(notInArray(column, values), isNull(column)) as SQL)
+          : sql`true`;
+      }
+      case 'startsWith':
+        // LIKE 'x%' on a COLLATE "C" column (and index) is an index range scan.
+        return like(this.ordered(field) as unknown as PgColumn, `${escapeLike(String(value))}%`);
+      case 'contains':
+        return ilike(column, `%${escapeLike(String(value))}%`);
+      default:
+        return sql`${this.ordered(field)} ${sql.raw(RANGE_SQL[operator])} ${toValue(value)}`;
+    }
+  }
+
+  /**
+   * Missing values first ascending, last descending (MongoDB's order; PostgreSQL's
+   * default is the reverse). The `NULLS` clause is added only for nullable columns:
+   * on NOT NULL columns (ids, keyset cursors) it would stop a plain B-tree index
+   * from serving the `ORDER BY`.
+   */
   private toOrderBy(sort: NonNullable<FindManyOptions<T>['sort']>) {
-    return Object.entries(sort).map(([field, direction]) =>
-      direction === 'desc' ? desc(this.column(field)) : asc(this.column(field))
-    );
+    return Object.entries(sort).map(([field, direction]) => {
+      const target = this.ordered(field);
+      const nullable = !this.column(field).notNull;
+      if (direction === 'desc') return nullable ? sql`${target} desc nulls last` : sql`${target} desc`;
+      return nullable ? sql`${target} asc nulls first` : sql`${target} asc`;
+    });
+  }
+
+  /**
+   * Text columns compare byte-wise (`COLLATE "C"`), so ordering, ranges and
+   * `startsWith` match MongoDB whatever the database locale is, and ObjectIds
+   * (base58, an ASCII-ordered alphabet) sort by time. Migrations declare text
+   * columns `COLLATE "C"` so these expressions use the column indexes.
+   * Only real text types: uuid, numeric or enum columns cannot take a collation.
+   */
+  private ordered(field: string): SQL | PgColumn {
+    const column = this.column(field);
+    return TEXT_COLUMN_TYPES.has(column.columnType) ? sql`${column} collate "C"` : column;
   }
 }
 

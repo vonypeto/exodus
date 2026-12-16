@@ -1,19 +1,27 @@
 import { ObjectId } from '@exodus/object-id';
+import { findConnection } from './connection';
 import {
+  Filter,
+  compareValues,
+  matchesExpression,
+  normalizeFilter,
+  valuesEqual,
+} from './filter';
+import {
+  Connection,
+  ConnectionOptions,
+  CountOptions,
   DuplicateKeyError,
   Entity,
   EntityPatch,
-  Filter,
-  FilterCondition,
   FindManyOptions,
   Repository,
-  isFilterIn,
-  isFilterNotEqual,
 } from './types';
 
 /**
  * In-memory implementation of {@link Repository} for unit tests and local
- * prototyping. Behaves like the database implementations, including unique keys.
+ * prototyping. Behaves like the database implementations, including unique keys
+ * and every filter operator (it passes the same contract tests).
  */
 export class InMemoryRepository<T extends Entity> implements Repository<T> {
   private readonly items = new Map<string, T>();
@@ -26,6 +34,19 @@ export class InMemoryRepository<T extends Entity> implements Repository<T> {
     return entity;
   }
 
+  async createMany(entities: readonly T[]): Promise<void> {
+    let duplicate: DuplicateKeyError | undefined;
+    for (const entity of entities) {
+      try {
+        await this.create(entity);
+      } catch (error) {
+        if (!(error instanceof DuplicateKeyError)) throw error;
+        duplicate ??= error;
+      }
+    }
+    if (duplicate) throw duplicate;
+  }
+
   async findById(id: ObjectId): Promise<T | null> {
     const item = this.items.get(key(id));
     return item ? clone(item) : null;
@@ -35,17 +56,16 @@ export class InMemoryRepository<T extends Entity> implements Repository<T> {
     return (await this.findMany(filter, { limit: 1 }))[0] ?? null;
   }
 
-  async findMany(
-    filter: Filter<T> = {},
-    options: FindManyOptions<T> = {}
-  ): Promise<T[]> {
+  async findMany(filter: Filter<T> = {}, options: FindManyOptions<T> = {}): Promise<T[]> {
+    if (options.limit !== undefined && options.limit <= 0) return [];
+    const expression = normalizeFilter(filter);
     let result = [...this.items.values()].filter((item) =>
-      matches(item, filter)
+      matchesExpression(item as Record<string, unknown>, expression)
     );
     for (const [field, direction] of Object.entries(options.sort ?? {}).reverse()) {
       const sign = direction === 'desc' ? -1 : 1;
       result = result.sort(
-        (a, b) => sign * compare(a[field as keyof T], b[field as keyof T])
+        (a, b) => sign * compareValues(a[field as keyof T], b[field as keyof T])
       );
     }
     const start = options.skip ?? 0;
@@ -53,8 +73,13 @@ export class InMemoryRepository<T extends Entity> implements Repository<T> {
     return result.slice(start, end).map(clone);
   }
 
-  async count(filter: Filter<T> = {}): Promise<number> {
-    return (await this.findMany(filter)).length;
+  async connection(filter: Filter<T> = {}, options: ConnectionOptions = {}): Promise<Connection<T>> {
+    return findConnection((f, o) => this.findMany(f, o), filter, options);
+  }
+
+  async count(filter: Filter<T> = {}, options: CountOptions = {}): Promise<number> {
+    const total = (await this.findMany(filter)).length;
+    return options.limit !== undefined ? Math.max(0, Math.min(total, options.limit)) : total;
   }
 
   async exists(filter: Filter<T>): Promise<boolean> {
@@ -88,7 +113,7 @@ export class InMemoryRepository<T extends Entity> implements Repository<T> {
       (item) => !ignoreId || !item.id.equals(ignoreId)
     );
     for (const field of this.uniqueFields) {
-      if (others.some((item) => equals(item[field], entity[field]))) {
+      if (others.some((item) => valuesEqual(item[field], entity[field]))) {
         throw new DuplicateKeyError([field]);
       }
     }
@@ -105,29 +130,4 @@ function definedOnly<T extends object>(patch: T): Partial<T> {
   return Object.fromEntries(
     Object.entries(patch).filter(([, value]) => value !== undefined)
   ) as Partial<T>;
-}
-
-function equals(a: unknown, b: unknown): boolean {
-  if (b === null) return a === null || a === undefined;
-  if (a instanceof ObjectId && b instanceof ObjectId) return a.equals(b);
-  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
-  return a === b;
-}
-
-function compare(a: unknown, b: unknown): number {
-  if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime();
-  if (a instanceof ObjectId && b instanceof ObjectId) return a.compare(b);
-  return String(a).localeCompare(String(b));
-}
-
-function matches<T>(item: T, filter: Filter<T>): boolean {
-  return (
-    Object.entries(filter) as Array<[keyof T, FilterCondition<unknown>]>
-  ).every(([field, condition]) => {
-    if (condition === undefined) return true;
-    const value = item[field];
-    if (isFilterIn(condition)) return condition.$in.some((v) => equals(value, v));
-    if (isFilterNotEqual(condition)) return !equals(value, condition.$ne);
-    return equals(value, condition);
-  });
 }

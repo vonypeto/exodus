@@ -12,8 +12,10 @@ import { jwtVerify } from 'jose';
 import { ObjectId } from '@exodus/object-id';
 import { AccountRole } from '@exodus/common';
 import { IS_PUBLIC, REQUIRED_ROLES } from './decorators';
-import { ACCESS_TOKEN_ALGORITHM, AuthGuardTokens } from './types';
-import type { AccessTokenClaims, AuthGuardModuleOptions, AuthUser } from './types';
+import { ACCESS_TOKEN_ALGORITHM, ACCESS_TOKEN_JWT_TYPE } from './config';
+import type { AuthGuardModuleOptions } from './config';
+import { AuthGuardTokens } from './tokens';
+import type { AccessTokenClaims, AuthUser } from './types';
 
 const BEARER_PREFIX = 'Bearer ';
 
@@ -58,7 +60,7 @@ export class JwtAuthGuard implements CanActivate {
           issuer: this.options.issuer,
           audience: this.options.audience,
           algorithms: [ACCESS_TOKEN_ALGORITHM],
-          typ: 'at+jwt',
+          typ: ACCESS_TOKEN_JWT_TYPE,
         }
       );
       if (payload.typ !== 'access') throw new Error('not an access token');

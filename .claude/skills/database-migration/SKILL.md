@@ -1,6 +1,6 @@
 ---
 name: database-migration
-description: Create, run or revert Exodus database migrations for MongoDB or PostgreSQL using the Opexa timestamp convention (<unix-timestamp>-<kebab-name>.ts in apps/migration/migrations/{mongo,postgres}). Use when adding a collection index, table, column or data backfill, or when a Drizzle schema in repositories/postgresql/ changes.
+description: Create, run or revert Exodus database migrations for MongoDB or PostgreSQL using the timestamp convention (<unix-timestamp>-<kebab-name>.ts in apps/migration/migrations/{mongo,postgres}). Use when adding a collection index, table, column or data backfill, or when a Drizzle schema in repositories/postgresql/ changes.
 ---
 
 # Database migrations
@@ -44,5 +44,7 @@ The runner takes a lock (Mongo lock document / Postgres advisory lock) so two de
 
 ## Test
 
-- Mongo: `apps/migration/test/mongo-migrations.integration.spec.ts` runs every file up/down on a real mongod.
-- Postgres: `postgres-migrations.integration.spec.ts` (skipped until Postgres is active; uncomment fixture).
+- Mongo: `apps/migration/tests/mongo-migrations.spec.ts` runs every file up/down on a real mongod.
+- Postgres: `apps/migration/tests/postgres-migrations.spec.ts` (skipped until Postgres is active; uncomment fixture).
+- ObjectId columns in Postgres are `text COLLATE "C"` (byte order = time order, keyset pagination uses
+  the index). New tables must declare them that way.

@@ -1,30 +1,71 @@
 # Testing
 
 ```bash
-pnpm test                       # everything (no Docker needed)
-pnpm test apps/auth             # one project
-pnpm test path/to/file.spec.ts  # one file
-pnpm test:postgres              # with --experimental-vm-modules (PGlite), when Postgres tests are enabled
+pnpm test                                   # everything (no Docker needed)
+pnpm test apps/auth                         # one project
+pnpm test path/to/file.spec.ts              # one file
+TEST_LOGS=1 pnpm test path/to/file.spec.ts  # show application logs (e.g. the cause of a 500)
+pnpm test:postgres                          # PostgreSQL suites, once enabled (PGlite needs --experimental-vm-modules)
 RUN_INFRA_TESTS=1 pnpm test packages/async-event-module   # needs `pnpm infra:up` (Kafka + Redis)
 ```
 
+On a small machine add `--maxWorkers=2` (each integration test boots a Nest app).
+
 ## Layers
 
-| Layer | Where | Uses | Example |
-|---|---|---|---|
-| Unit (pure rules) | `*.spec.ts` next to code | nothing | `account.aggregate.spec.ts`, `password-hasher.spec.ts` |
-| Unit (use cases) | `*.service.spec.ts` | `InMemoryRepository`, fakes | `auth.service.spec.ts` |
-| Contract | `packages/*/src/libs/*.repository.spec.ts` | real DB per implementation | `describeRepositoryContract(...)` |
-| Integration (HTTP) | `apps/<svc>/test/*.integration.spec.ts` | Nest app + supertest + mongodb-memory-server | `auth.mongo.integration.spec.ts` |
-| Migrations | `apps/migration/test/` | real mongod / PGlite | `mongo-migrations.integration.spec.ts` |
-| Infrastructure | `packages/async-event-module/tests` | Kafka + Redis via Docker | opt-in with `RUN_INFRA_TESTS=1` |
+| Layer | Where | Uses |
+|---|---|---|
+| Unit (pure rules) | `*.spec.ts` next to the code | nothing |
+| Unit (use cases) | `*.service.spec.ts` next to the code | `InMemoryRepository`, fakes |
+| Contract | `packages/*-repository/src/libs/*.spec.ts` | the same suite on in-memory, MongoDB, PostgreSQL |
+| Integration | `apps/<svc>/tests/<entry-app>/` | real entry module + in-memory MongoDB |
+| Migrations | `apps/migration/tests/` | real mongod / PGlite |
+| Infrastructure | `packages/async-event-module/tests` | Kafka + Redis via Docker (opt-in) |
+
+## Integration tests
+
+Folders mirror the entry apps in `src/apps/`; each folder has one `fixture.ts`:
+
+```
+apps/<svc>/tests/
+  setup.ts                       imported first by every spec (shared MongoDB shutdown, retries)
+  helpers/generate-*.ts          test-data generators (faker), e.g. generateCredential()
+  app/fixture.ts                 setupFixture(): real AppModule, returns { module, request, …, teardown }
+  app/<method>-<route>.spec.ts   one file per endpoint, e.g. post-auth-register.spec.ts
+  app/postgres/*.spec.ts         describe.skip twins for PostgreSQL
+  async-event/fixture.ts         setupFixture(): real async-event module, returns { module, teardown }
+  async-event/<event>.spec.ts    one file per consumed event, e.g. account-status-changed.spec.ts
+  <name>-projection/*.spec.ts    projection handlers
+```
+
+```ts
+import '../setup';
+import { setupFixture } from './fixture';
+
+describe('POST /auth/login', () => {
+  test.concurrent('accepts the email or the username', async () => {
+    const { request, teardown } = await setupFixture();
+    try {
+      // arrange with generators, act over HTTP (or call the consumer service), assert
+    } finally {
+      await teardown();
+    }
+  });
+});
+```
+
+- **One app per test.** `setupFixture()` boots the real entry module on a fresh, randomly named database of
+  a shared in-memory replica set, so `test.concurrent` tests never share state.
+- **Only external systems are replaced**, through `@exodus/testing` provider mocks: `arqueMocks()` (Kafka
+  stream), `asyncEventDispatcherMocks()` (returns a `dispatch` mock to assert on), `asyncEventConsumerMocks()`,
+  `redisMocks()`, and `createTestAccessTokens()` (signs real ES256 tokens the guard accepts).
+- **Extra setup per spec** goes in a local `setupLocalFixture()` that calls `setupFixture()` and seeds data.
+- **Async events:** call the consumer service directly (`module.get(Service).handleX(event)`), as Kafka would.
 
 ## Conventions
 
-- Arrange / act / assert; one behaviour per test; descriptive names ("refresh rotates the token; reusing the
-  old one revokes the whole family").
-- Use cheap crypto parameters in tests (`new PasswordHasher({ N: 2 ** 10, r: 8, p: 1 })`).
-- Fakes implement the same interface as production (`FakeAccountClient implements AccountClient`).
-- PostgreSQL tests are `describe.skip` with the PGlite fixture commented out while MongoDB is the active
-  database — uncomment when switching (see `database-switching.md`).
-- Every repository implementation must pass `packages/repository/src/testing/repository.contract.ts`.
+- Arrange / act / assert; one behaviour per test; names describe behaviour.
+- Cheap crypto in tests (`new PasswordHasher({ N: 2 ** 10, r: 8, p: 1 })`).
+- Fakes implement the production interface (`FakeAccountClient implements AccountClient`).
+- PostgreSQL tests stay `describe.skip` with fixtures commented while MongoDB is active; prove them by
+  running an enabled copy once (see `validation.md`).

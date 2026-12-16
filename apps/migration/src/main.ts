@@ -38,7 +38,7 @@ async function withRunner<T>(driver: Driver, work: (runner: MigrationRunner) => 
 }
 
 const program = new Command('migration').description(
-  'Timestamped database migrations for MongoDB and PostgreSQL (Opexa convention).'
+  'Timestamped database migrations for MongoDB and PostgreSQL.'
 );
 
 program

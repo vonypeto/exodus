@@ -1,10 +1,6 @@
 import { ObjectId } from '@exodus/object-id';
 import { AccountRole } from '@exodus/common';
-import { CredentialStatus } from '../credential/credential.types';
-
-export type AuthSettings = { refreshTokenTtlSeconds: number };
-
-export const DEFAULT_REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
+import { CredentialStatus } from '../credential/repositories/credential.repository';
 
 /** Request metadata stored on the session for auditing. */
 export type ClientInfo = { ip?: string; userAgent?: string };

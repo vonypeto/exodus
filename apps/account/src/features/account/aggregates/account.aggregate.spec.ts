@@ -1,5 +1,12 @@
-import { AccountRole, AccountStatus, AccountType, EventType } from '@exodus/common';
-import { AccountAlreadyExistsError, AccountDeletedError, AccountNotFoundError } from '../libs/errors';
+import {
+  AccountAlreadyExistsError,
+  AccountDeletedError,
+  AccountNotFoundError,
+  AccountRole,
+  AccountStatus,
+  AccountType,
+  EventType,
+} from '@exodus/common';
 import {
   AccountCommand,
   AccountState,

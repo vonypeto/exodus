@@ -6,13 +6,14 @@ description: Add or change commands, events, aggregate state and projection hand
 # Event sourcing with Arque
 
 Reference implementation: `apps/account/src/features/account/aggregates/account.aggregate.ts`
-and `apps/account/src/projections/account/`.
+and `apps/account/src/apps/account-projection/`.
 
 ## Add a command + event
 
 1. **Event type id** in `packages/common/src/types/event.ts`:
-   `NewThing = (AggregateType.Account << 8) | <next unused number>`. Never renumber/reuse; mark retired ids
-   `@deprecated`.
+   `NewThing = (AggregateType.Account << 8) | <next unused number>`. Once deployed, never renumber or reuse
+   an id: add a new event type and keep handling the old one until no stored event uses it (before the
+   first deployment, unused ids can simply be removed).
 2. **Event payload type** in `packages/common/src/types/account.ts`. **No secrets** (passwords, tokens,
    card data) — events are immutable and fan out.
 3. **Command** in the aggregate file: add to the `AccountCommand` enum and a `Command<...>` type.
@@ -21,18 +22,23 @@ and `apps/account/src/projections/account/`.
 5. **Event handler** (state transition, pure): return the new state; set `updatedAt: event.timestamp`.
 6. **Service method**: `const agg = await this.aggregates.load(id.buffer); await agg.process({ type, args }, id.buffer)`.
    Guard no-ops in the service (Arque must not receive an empty event list).
-7. **Projection handler** in `projections/<name>/…handlers.ts`: idempotent (treat `DuplicateKeyError` on
-   create as "already applied"; updates set absolute values). Register it in the handlers array.
-8. **Tests**: unit-test command and event handlers directly (`account.aggregate.spec.ts` pattern) and the
-   projection with `InMemoryRepository`.
+7. **Projection handler**: one file per event,
+   `src/apps/<name>-projection/handlers/<event-name>.handler.ts` exporting `<Event>EventHandler`
+   (`ProjectionEventHandler<Event, State>`; the state type lives in `libs/types.ts`), added to
+   `<NAME>_PROJECTION_HANDLERS` in the projection module. Idempotent (treat `DuplicateKeyError` on
+   create as "already applied"; updates set absolute values).
+8. **Tests**: unit-test command and event handlers directly (`account.aggregate.spec.ts` pattern); projection
+   handlers in `apps/<svc>/tests/<name>-projection/` with `InMemoryRepository` and event generators from
+   `tests/helpers/`.
 
 ## Integration events (other services react)
 
-- Define in `@exodus/common` (`AccountIntegrationEvents`, `AsyncEventContexts`, payload type).
-- Publish through the feature's publisher interface (`AccountEventsPublisher`), never the dispatcher directly
-  from controllers.
-- Consume with `@AsyncEventHandler(name, { deduplication: { ttl } })` in the consumer's `async` module;
-  handler must be idempotent.
+- Define in `packages/common/src/types/async-event/<domain>.ts`: the type constant
+  (`AccountAsyncEventType`), the target contexts (`AccountAsyncEventTargets`) and the payload type.
+- Dispatch from the **entry layer** (controllers, async-event services) with `AsyncEventDispatcherService`,
+  only when the command reports a real change (`{ created }` / `{ changed }`). Features never dispatch.
+- Consume in `src/apps/async-event/<domain>-async-event.service.ts` with
+  `@AsyncEventHandler(type, { deduplication: { ttl } })` (mode `asyncevent`); handlers must be idempotent.
 
 ## Known limitation
 

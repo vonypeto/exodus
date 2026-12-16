@@ -20,13 +20,13 @@ flowchart LR
 ## Quick start
 
 ```bash
-nvm use 22 && corepack enable
+nvm use 24 && corepack enable
 pnpm install
 pnpm typecheck && pnpm test          # no Docker needed
 cp .env.sample .env
 pnpm infra:up && pnpm migrate -- --driver=mongo
 pnpm nx dev @exodus/auth             # :3002
-pnpm nx dev @exodus/account          # :3001  (+ dev:projection, dev:async)
+pnpm nx dev @exodus/account          # :3001  (+ dev:projection, dev:asyncevent)
 ```
 
 Full guide: [docs/guides/getting-started.md](docs/guides/getting-started.md).

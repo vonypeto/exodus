@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { getConnectionToken } from '@nestjs/mongoose';
 import { ConfigService } from '@exodus/config';
+import { MongoTokens } from '@exodus/mongodb-repository';
 import { InfraTokens } from '@exodus/nestjs-infra';
 // import { PostgresTokens } from '@exodus/postgresql-repository';
 import { HttpAccountClient } from '../account-client/account-client';
@@ -12,12 +12,13 @@ import { SessionMongoRepositoryFactory } from '../session/repositories/mongodb/s
 // import { SessionPostgresRepositoryFactory } from '../session/repositories/postgresql/session.postgresql.repository';
 import { TokenService } from '../token/token.service';
 import { AuthService } from './auth.service';
-import { DEFAULT_REFRESH_TOKEN_TTL_SECONDS } from './auth.types';
+import { accountClientOptionsFromConfig, authSettingsFromConfig } from './libs/config';
 import { AuthTokens } from './libs/tokens';
 
 /**
  * Auth feature wiring. Persistence: MongoDB is active; to use PostgreSQL swap
- * the two repository providers below and the database module in `libs/persistence.ts`.
+ * the two repository providers below and the database module in the entry modules
+ * (`src/apps/app/app.module.ts`, `src/apps/async-event/async-event.module.ts`).
  */
 @Module({
   providers: [
@@ -25,12 +26,12 @@ import { AuthTokens } from './libs/tokens';
     {
       provide: AuthTokens.CredentialRepository,
       useFactory: CredentialMongoRepositoryFactory,
-      inject: [getConnectionToken()],
+      inject: [MongoTokens.Connection],
     },
     {
       provide: AuthTokens.SessionRepository,
       useFactory: SessionMongoRepositoryFactory,
-      inject: [getConnectionToken()],
+      inject: [MongoTokens.Connection],
     },
     // --- PostgreSQL ---------------------------------------------------------
     // {
@@ -46,10 +47,7 @@ import { AuthTokens } from './libs/tokens';
     {
       provide: AuthTokens.AccountClient,
       useFactory: (config: ConfigService) =>
-        new HttpAccountClient({
-          baseUrl: config.getString('ACCOUNT_SERVICE_URL') as string,
-          internalApiKey: config.getString('INTERNAL_API_KEY') as string,
-        }),
+        new HttpAccountClient(accountClientOptionsFromConfig(config)),
       inject: [ConfigService],
     },
     {
@@ -60,11 +58,7 @@ import { AuthTokens } from './libs/tokens';
     { provide: AuthTokens.PasswordHasher, useFactory: () => new PasswordHasher() },
     {
       provide: AuthTokens.AuthSettings,
-      useFactory: (config: ConfigService) => ({
-        refreshTokenTtlSeconds:
-          config.getNumber('AUTH_REFRESH_TOKEN_TTL_SECONDS', { optional: true }) ??
-          DEFAULT_REFRESH_TOKEN_TTL_SECONDS,
-      }),
+      useFactory: authSettingsFromConfig,
       inject: [ConfigService],
     },
     {

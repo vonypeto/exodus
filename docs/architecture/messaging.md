@@ -6,7 +6,7 @@
 |---|---|---|
 | Purpose | Source of truth for an aggregate's state | Tell *other* services something happened |
 | Example | `MemberAccountCreated`, `MemberAccountStatusChanged` | `AccountCreated`, `AccountStatusChanged` |
-| Defined in | `@exodus/common` `EventType` (numeric, permanent) | `@exodus/common` `AccountIntegrationEvents` |
+| Defined in | `@exodus/common` `EventType` (numeric, permanent) | `@exodus/common` `AccountAsyncEventType` (`types/async-event/`) |
 | Stored | Event store (Mongo or Postgres), immutable | Kafka topic `async-event-<context>` only |
 | Consumed by | Projections of the *same* service | `async` mode of other services |
 | Guarantee | At-least-once to projections; dedup by aggregate version | At-least-once; Redis dedup by event id (TTL) |

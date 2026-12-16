@@ -1,7 +1,7 @@
 import { Module, DynamicModule } from '@nestjs/common';
 import { ConfigService } from './config.service';
 import { Tokens } from './tokens';
-import { ConfigModuleOptions } from './types';
+import { ConfigModuleOptions } from './config';
 
 @Module({})
 export class ConfigModule {

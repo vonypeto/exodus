@@ -14,7 +14,7 @@ const examples: Record<Driver, { up: string; down: string }> = {
 /** Body of a new migration file (`pnpm migrate:create -- <name> --driver <driver>`). */
 export function migrationTemplate(driver: Driver, description: string): string {
   const example = examples[driver];
-  return `import type { MigrationContext } from '../../src/libs/types';
+  return `import type { MigrationContext } from './types';
 
 export const description = ${JSON.stringify(description)};
 

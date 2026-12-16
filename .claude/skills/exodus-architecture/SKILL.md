@@ -12,10 +12,12 @@ description: Orientation for the Exodus NestJS monorepo — where code lives, ho
 | `apps/account` | Account aggregate (event-sourced), read model, `/accounts/*`, `/internal/accounts` |
 | `apps/auth` | Credentials, sessions, JWT/JWKS, `/auth/*`, reacts to `AccountStatusChanged` |
 | `apps/migration` | Timestamped migrations: `migrations/mongo/`, `migrations/postgres/` |
-| `packages/repository` | Driver-free `Repository<T>` contract, `DuplicateKeyError`, `InMemoryRepository`, contract tests (`/testing`) |
-| `packages/mongodb-repository` | `MongooseRepository`, `MongoDatabaseModule` |
-| `packages/postgresql-repository` | `DrizzleRepository`, `PostgresDatabaseModule` |
-| `packages/nestjs-infra` | `runService` (modes), Redis/Redlock, Arque + async-event option factories, HTTP conventions, `@Idempotent`, health |
+| `packages/repository` | Driver-free `Repository<T>`, word-based `Filter<T>` (`normalizeFilter`), keyset `connection()`, `DuplicateKeyError`, `InMemoryRepository`, contract tests (`/testing`) |
+| `packages/mongodb-repository` | `MongooseRepository`, `MongoDatabaseModule`, `MongoTokens` |
+| `packages/postgresql-repository` | `DrizzleRepository`, `PostgresDatabaseModule`, `PostgresTokens` |
+| `packages/nestjs-infra` | `main.ts` building blocks (`parseServiceOptions`, `startHttpApp`, `startApplicationContext`), `AllExceptionsFilter`, Redis/Redlock, Arque + async-event option factories, HTTP conventions, `@Idempotent`, health |
+| `packages/logger` | Structured logger (contexts, levels, text/JSON, secret redaction) + `NestLogger` adapter |
+| `packages/testing` | Test kit: in-memory MongoDB replica set, provider mocks (Kafka, Redis, JWKS), test access tokens |
 | `packages/auth-guard` | `JwtAuthGuard` (global), `@Public`, `@Roles`, `@CurrentUser`, `InternalApiKeyGuard` |
 | `packages/common` | Cross-service contracts: enums, Arque event types, integration (async) events |
 | `packages/arque`, `packages/nestjs-arque-module` | Event-sourcing framework + Nest wiring |
@@ -23,10 +25,13 @@ description: Orientation for the Exodus NestJS monorepo — where code lives, ho
 
 ## Runtime
 
-- Each app is one bundle started in a mode: `--mode app | async | projection --projections <id>`
-  (`apps/<svc>/src/main.ts` → `runService`).
-- Writes: controller → service → `aggregate.process(command)` → events saved (event store) and streamed
-  (Kafka `exodus.main`) → broker → projection → read model repository.
+- Each app is one bundle started in a mode: `--mode app | asyncevent | projection --projections <id>`
+  (`src/program.ts` parses options, `src/main.ts` `bootstrap()` has one block per mode,
+  entry modules live in `src/apps/<mode>/`).
+- Writes: controller → command service → `aggregate.process(command)` → events saved (event store) and
+  streamed (Kafka `exodus.main`) → broker → projection → read model; the controller then dispatches
+  integration events. Reads: controller → query service → read-model repository (`connection()` lists).
+- Errors: features throw `DomainError` subclasses; the global `AllExceptionsFilter` maps them to HTTP.
 - Cross-service: synchronous `auth → account POST /internal/accounts` (idempotent, `x-internal-api-key`);
   asynchronous integration events on `async-event-<context>` topics (`AccountCreated`, `AccountStatusChanged`).
 - Tokens: auth signs ES256 access tokens; other services verify via `AUTH_JWKS_URL`.

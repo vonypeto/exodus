@@ -1,10 +1,10 @@
 import { Connection } from 'mongoose';
 import { MongooseRepository } from '@exodus/mongodb-repository';
-import { Session } from '../../session.types';
+import { Session } from '../session.repository';
 import type { SessionRepository } from '../session.repository';
 
 /**
- * MongoDB implementation (`inject: [getConnectionToken()]`).
+ * MongoDB implementation (`inject: [MongoTokens.Connection]`).
  * Indexes mirror `apps/migration/migrations/mongo/*-create-auth-indexes.ts`.
  */
 export function SessionMongoRepositoryFactory(connection: Connection): SessionRepository {

@@ -2,7 +2,7 @@ import { Test } from '@nestjs/testing';
 import { faker } from '@faker-js/faker';
 import { ConfigService } from './config.service';
 import { Tokens } from './tokens';
-import { ConfigModuleOptions } from './types';
+import { ConfigModuleOptions } from './config';
 
 async function fixture(options?: ConfigModuleOptions) {
   const module = await Test.createTestingModule({

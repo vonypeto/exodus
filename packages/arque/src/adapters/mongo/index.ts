@@ -476,7 +476,10 @@ export class MongoStoreAdapter implements StoreAdapter {
       'aggregate.id': params.aggregate.id,
       'aggregate.version': { $gt: params.aggregate.version },
     }, null, {
-      readPreference: 'secondary',
+      // A stale snapshot is safe (events after its version are replayed from the
+      // primary), but `secondary` alone fails when no secondary exists, e.g. a
+      // single-node replica set or a failover: every aggregate load would time out.
+      readPreference: 'secondaryPreferred',
     }).sort({
       'aggregate.version': -1,
     });

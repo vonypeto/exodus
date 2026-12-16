@@ -7,10 +7,12 @@ classDiagram
     class Repository~T~ {
         <<interface>>
         create(entity) T
+        createMany(entities) void
         findById(id) T?
         findOne(filter) T?
         findMany(filter, options) T[]
-        count(filter) number
+        connection(filter, first, after, order) Connection~T~
+        count(filter, limit) number
         exists(filter) boolean
         updateById(id, patch) T?
         updateMany(filter, patch) number
@@ -40,9 +42,13 @@ repositories/
 ```
 
 - Entities use `ObjectId` and `Date` natively. Only the implementation knows the storage format
-  (Mongo `Buffer` in `_id`; Postgres base58 `text`).
-- Filters: equality, `{ $in }`, `{ $ne }`, and `null` (= missing) for compare-and-set updates.
+  (Mongo `Buffer` in `_id`; Postgres base58 `text COLLATE "C"`, so text order = time order).
+- Filters use a word-based vocabulary (`equal`, `notEqual`, `in`, `notIn`, `greaterThan[OrEqual]`,
+  `lesserThan[OrEqual]`, `startsWith`, `contains`) plus nested `and` / `or`. `normalizeFilter` parses a
+  filter once into an expression tree; each driver only translates operators, so all three behave the same.
+- Lists use keyset pagination (`connection()`), not `skip`: constant cost per page at any depth.
 - Unique-key violations always surface as `DuplicateKeyError` (→ HTTP 409).
+- Full reference and the scaling checklist: [guides/repository-filtering-and-scaling.md](../guides/repository-filtering-and-scaling.md).
 - **Contract tests** (`packages/repository/src/testing/repository.contract.ts`) run the same behaviour suite
   against every implementation (Liskov substitution in practice).
 
@@ -60,7 +66,7 @@ services never share tables or collections.
 
 ## Migrations
 
-`apps/migration` follows the Opexa convention:
+`apps/migration` follows these conventions:
 
 - Files: `migrations/<driver>/<unix-timestamp>-<kebab-name>.ts` exporting `up` / `down`.
 - Applied in timestamp order; tracked **in the database** (`_migrations` collection/table), not a local file.

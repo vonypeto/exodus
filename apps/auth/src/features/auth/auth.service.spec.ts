@@ -2,10 +2,10 @@ import { KeyObject } from 'crypto';
 import { generateKeyPair } from 'jose';
 import { InMemoryRepository } from '@exodus/repository';
 import { AccountClient, CreateAccountRequest } from '../account-client/account-client';
-import { Credential, CredentialStatus } from '../credential/credential.types';
+import { Credential, CredentialStatus } from '../credential/repositories/credential.repository';
 import { InMemoryLoginThrottler } from '../login-throttle/login-throttler';
 import { PasswordHasher } from '../password/password-hasher';
-import { Session } from '../session/session.types';
+import { Session } from '../session/repositories/session.repository';
 import { TokenService } from '../token/token.service';
 import { AuthService } from './auth.service';
 import {
@@ -14,7 +14,7 @@ import {
   InvalidCredentialsError,
   InvalidRefreshTokenError,
   TooManyAttemptsError,
-} from './libs/errors';
+} from '@exodus/common';
 
 class FakeAccountClient implements AccountClient {
   readonly created: CreateAccountRequest[] = [];

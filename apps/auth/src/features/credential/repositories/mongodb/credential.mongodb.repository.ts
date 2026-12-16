@@ -1,11 +1,11 @@
 import { Connection } from 'mongoose';
 import { MongooseRepository } from '@exodus/mongodb-repository';
 import { AccountRole } from '@exodus/common';
-import { Credential, CredentialStatus } from '../../credential.types';
+import { Credential, CredentialStatus } from '../credential.repository';
 import type { CredentialRepository } from '../credential.repository';
 
 /**
- * MongoDB implementation (`inject: [getConnectionToken()]`).
+ * MongoDB implementation (`inject: [MongoTokens.Connection]`).
  * Indexes mirror `apps/migration/migrations/mongo/*-create-auth-indexes.ts`.
  */
 export function CredentialMongoRepositoryFactory(connection: Connection): CredentialRepository {

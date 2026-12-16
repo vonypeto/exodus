@@ -2,7 +2,6 @@ import {
   DynamicModule,
   Inject,
   Module,
-  ModuleMetadata,
   OnApplicationBootstrap,
   OnApplicationShutdown,
 } from '@nestjs/common';
@@ -13,40 +12,12 @@ import {
   PostgresStoreAdapter,
   PostgresConfigAdapter,
 } from '@exodus/arque';
-import type {
-  MongoConfigAdapterOptions,
-  KafkaStreamAdapterOptions,
-  MongoStoreAdapterOptions,
-  PostgresStoreAdapterOptions,
-  PostgresConfigAdapterOptions,
-  ConfigAdapter,
-  StoreAdapter,
-  StreamAdapter,
-} from '@exodus/arque';
+import type { ConfigAdapter, StoreAdapter, StreamAdapter } from '@exodus/arque';
+import type { ArqueModuleAsyncOptions, ArqueModuleOptions } from './libs/config';
 import { Tokens } from './libs/tokens';
 
 export { Tokens };
-
-export type ArqueModuleOptions = {
-  store: {
-    mongo?: MongoStoreAdapterOptions;
-    postgresql?: PostgresStoreAdapterOptions;
-  };
-  stream: {
-    kafka?: KafkaStreamAdapterOptions;
-  };
-  config: {
-    mongo?: MongoConfigAdapterOptions;
-    postgres?: PostgresConfigAdapterOptions;
-  };
-};
-
-export type ArqueModuleAsyncOptions = Pick<ModuleMetadata, 'imports'> & {
-  useFactory?: (
-    ...args: any[]
-  ) => Promise<ArqueModuleOptions> | ArqueModuleOptions;
-  inject?: any[];
-};
+export type { ArqueModuleAsyncOptions, ArqueModuleOptions } from './libs/config';
 
 @Module({})
 export class ArqueModule

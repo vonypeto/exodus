@@ -8,6 +8,9 @@ import {
   StreamAdapter,
 } from '@exodus/arque/core';
 import {
+  AccountAlreadyExistsError,
+  AccountDeletedError,
+  AccountNotFoundError,
   AccountProfile,
   AccountRole,
   AccountStatus,
@@ -17,11 +20,6 @@ import {
   MemberAccountProfileUpdatedEvent,
   MemberAccountStatusChangedEvent,
 } from '@exodus/common';
-import {
-  AccountAlreadyExistsError,
-  AccountDeletedError,
-  AccountNotFoundError,
-} from '../libs/errors';
 
 export enum AccountCommand {
   CreateMemberAccount = 1,
@@ -71,12 +69,12 @@ export type AccountAggregate = Aggregate<
 const SNAPSHOT_INTERVAL = 10;
 
 function assertExists(version: number) {
-  if (version === 0) throw new AccountNotFoundError('account does not exist');
+  if (version === 0) throw new AccountNotFoundError();
 }
 
 function assertNotDeleted(state: AccountState) {
   if (state.status === AccountStatus.DELETED) {
-    throw new AccountDeletedError('account is deleted');
+    throw new AccountDeletedError();
   }
 }
 
@@ -86,7 +84,7 @@ export const accountCommandHandlers: AccountCommandHandler[] = [
     type: AccountCommand.CreateMemberAccount,
     handle(ctx, _, body) {
       if (ctx.aggregate.version > 0) {
-        throw new AccountAlreadyExistsError('account already exists');
+        throw new AccountAlreadyExistsError();
       }
       return { type: EventType.MemberAccountCreated, body };
     },

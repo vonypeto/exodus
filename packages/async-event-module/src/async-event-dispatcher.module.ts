@@ -5,8 +5,8 @@ import {
   ModuleMetadata,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { Tokens } from './tokens';
-import type { AsyncEventDispatcherModuleOptions } from './types';
+import { Tokens } from './libs/tokens';
+import type { AsyncEventDispatcherModuleOptions } from './libs/config';
 import { Kafka, logLevel, Producer } from 'kafkajs';
 import { Queue, Worker } from 'bullmq';
 import { AsyncEventDispatcherService } from './async-event-dispatcher.service';
