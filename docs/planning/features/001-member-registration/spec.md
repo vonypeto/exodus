@@ -108,12 +108,12 @@ Placeholder: today the welcome step only writes a log line.
 - **FR-1** Anyone can register without being signed in; registration never signs the member in by itself.
 - **FR-2** Only admins can create members through the admin path, and only they can set roles. When no roles
   are sent, and always on public registration, the member gets the member role only. An admin who sends an
-  empty roles list creates an account with no roles ([backlog](../../backlog.md)).
+  empty roles list creates an account with no roles ([plan](plan.md#risks-and-follow-ups)).
 - **FR-3** Email: a valid address of at most 254 characters. Username: 3–32 letters, digits, `_`, `.` or `-`.
   Password: 12–128 characters, no composition rules.
 - **FR-4** Email and username are trimmed and stored in lower case; each belongs to one account only, in any
   letter case, also when two people register at the same moment, and also after the account is deleted
-  ([backlog](../../backlog.md)).
+  ([plan](plan.md#risks-and-follow-ups)).
 - **FR-5** If an account could not be saved, its email and username are freed again; if it was saved, they stay
   taken.
 - **FR-6** The password is kept only as a slow, salted hash; it never appears in a reply, a log or a record in
@@ -136,7 +136,7 @@ Placeholder: today the welcome step only writes a log line.
 ## Out of scope
 
 - Email verification, password reset, MFA, social sign-in.
-- A limit on registrations per visitor ([backlog](../../backlog.md)).
+- A limit on registrations per visitor ([plan](plan.md#risks-and-follow-ups)).
 - The predefined admin and the backoffice pages: [004](../004-backoffice-account-management/spec.md).
 - Reading the audit log: [005](../005-reports-and-audit-log/spec.md).
 - Guaranteed delivery of the welcome and audit notices: [012](../012-reliable-async-events/spec.md).

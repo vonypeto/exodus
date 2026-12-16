@@ -49,6 +49,42 @@ Content-Type: application/json
 Errors: `400` (invalid input, Nest's `{ statusCode, message[], error }`), `409 IDENTITY_TAKEN`, … (full
 list and error bodies: `docs/api/<service>.md`).
 
+## UI
+
+Screens this feature adds or changes, built from the shared design system
+([ui/design-system.md](../../ui/design-system.md)): don't redefine colours, components or patterns here.
+Write "None: no user interface." for backend-only features.
+
+**Mockups:** `../../../ui/features/NNN-name/` (the path from the feature folder; how it works:
+[ui/README.md](../../ui/README.md)). Write "None." for a small change without a mockup.
+
+**Screens**
+
+| Screen | Route | Who sees it | Purpose |
+|---|---|---|---|
+| … | `/path` | signed-in member | … |
+
+**Screen flow**
+
+```mermaid
+flowchart LR
+    A["Screen A"] -->|action| B["Screen B"]
+```
+
+**Wireframe** (one per screen; boxes show layout, not exact styling)
+
+```text
+┌───────────────────────────────┐
+│ Title                         │
+│ [ Field          ]            │
+│ [ Primary action ]            │
+└───────────────────────────────┘
+```
+
+**States:** loading, empty, error, success, no access: what the user sees in each.
+
+**Accessibility:** labels, keyboard path, focus after actions, anything beyond the design-system defaults.
+
 ## Data model
 
 Fields and indexes this feature owns (an `erDiagram` only when there is more than one related record).

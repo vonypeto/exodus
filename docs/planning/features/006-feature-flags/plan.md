@@ -74,6 +74,7 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 - **Flags hide pages, not APIs.** No service calls `featureEnabled` today: with `admin-accounts` or
   `admin-reports` off, the admin APIs still answer admins. Add a service-side check if a flag must also
   block the API.
-- `FEATURE_FLAGS` is pasted into JSON unescaped: a quote or backslash breaks the app
-  ([backlog](../../backlog.md)). Keep names kebab-case.
+- `FEATURE_FLAGS` is pasted into JSON unescaped: a quote or backslash makes `/config.json` invalid and the
+  app loads blank. Keep names kebab-case. Fix: escape the value in nginx, or fall back to no flags when
+  parsing fails.
 - Remove a flag and its checks once the feature is on everywhere ([frontend guide](../../../guides/frontend.md#feature-flags)).

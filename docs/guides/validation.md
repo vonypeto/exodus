@@ -55,8 +55,7 @@ If a proof cannot be run (no Docker, no credentials), the report says so explici
   "(hypothesis)" and anything not checked "(unverified)". Never report success from assumption.
 - **Diagnose, don't guess.** Reproduce a bug, find the root cause, then fix it. Before proposing a fix from
   past data, check git history for behaviour changes in that window.
-- **Same failure twice → stop and re-plan.** If review keeps finding the same kind of problem, the design is
-  wrong; go back to the plan instead of patching.
+- **Same failure twice → stop and re-plan** ([feature workflow](feature-workflow.md#stop-and-re-plan)).
 - **Fix the class, not the instance.** After a bug, search for the same mistake elsewhere and make it
   impossible (a type, a contract test, a lint rule).
 - **Never weaken a check to pass.** Don't skip, loosen or delete a test, a guard or a lint rule to get green.
@@ -78,9 +77,7 @@ Unverified:  <what was not run and why>
 ## With AI agents
 
 - The `validate-change` skill (`.claude/skills/validate-change/`) runs this loop.
-- The builder never reviews its own work: use the `code-reviewer` sub-agent, briefed with the diff range
-  and the requirements, not with conclusions.
-- Re-check what a helper agent claims before repeating it as done.
+- Roles (builder, reviewer, QA) and what each brief must say: [feature workflow](feature-workflow.md#roles).
 
 Run the suite with retries off when validating (`TEST_RETRIES=0 pnpm test`): a test that only passes on retry is a
 failure to investigate, not a pass. On real infrastructure, `pnpm test:e2e` (see `tools/e2e/smoke.sh`) is the proof.

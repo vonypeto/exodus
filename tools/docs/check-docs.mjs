@@ -59,7 +59,7 @@ const STATUSES = ['planned', 'in progress', 'done', 'parked'];
 const SECTIONS = {
   'spec.md': ['## Problem', '## Users and stories', '## Acceptance criteria', '## Requirements', '## Success criteria', '## Out of scope', '## Open questions'],
   'plan.md': ['## Approach', '## Where it lives', '## Data and events', '## Design', '## Failure modes', '## Acceptance criteria → tests', '## Tasks', '## Risks and follow-ups'],
-  'design.md': ['## Architecture', '## Flows', '## Contracts', '## Data model'],
+  'design.md': ['## Architecture', '## Flows', '## Contracts', '## UI', '## Data model'],
 };
 const featuresDir = join(root, 'docs/planning/features');
 const roadmapPath = join(root, 'docs/planning/roadmap.md');

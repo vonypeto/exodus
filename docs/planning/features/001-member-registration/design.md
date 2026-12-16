@@ -102,6 +102,60 @@ Content-Type: application/json
 `account.created`, `actor` is `null` (self-registration) or the admin, and `changes` is
 `{ email, username, roles }`.
 
+## UI
+
+Built from the [design system](../../../ui/design-system.md#patterns): forms, alerts and buttons are not
+redefined here.
+
+**Screens**
+
+| Screen | Route | Who sees it | Purpose |
+|---|---|---|---|
+| Create an account | `/register` | visitor | Register, then sign in and open the account page |
+| New account form | `/backoffice/accounts` | admin, `admin-accounts` on | Create a member for someone else: layout in [004](../004-backoffice-account-management/design.md#ui) |
+
+**Screen flow**
+
+```mermaid
+flowchart LR
+    L["Sign in, /login"] -->|"Create one"| R["Create an account, /register"]
+    R -->|"Sign in"| L
+    R -->|"Create account: registered and signed in"| A["Account, /account"]
+```
+
+**Wireframe:** `/register`
+
+```text
+┌──────────────────────────────────────┐
+│ Create an account                    │
+│ Already registered? Sign in          │
+│                                      │
+│ [ alert: why the request failed ]    │
+│ Email                                │
+│ [                                  ] │
+│ Username                             │
+│ [                                  ] │
+│ Password                             │
+│ [                                  ] │
+│ [          Create account          ] │
+└──────────────────────────────────────┘
+```
+
+**States:**
+
+- **Checking:** the form checks the field rules before sending and shows the message under the field: "Enter a
+  valid email", "3–32 characters: letters, digits, _ . -", "At least 12 characters". Nothing is sent.
+- **Loading:** the button reads "Creating account…" and is disabled while the account is created and during
+  the sign-in retries (up to 10 tries, 500 ms apart).
+- **Error:** a refused request (for example a taken email or username) shows the service's message in the
+  alert above the fields.
+- **Success:** the visitor lands on `/account`, signed in; the header shows "Account" and "Sign out".
+- **No access:** none; the page is public. A signed-in user can open it too.
+
+**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). Each field
+has a label; a field error is tied to its input (`aria-invalid`, `aria-describedby`) and focus moves to the
+first invalid field; the alert uses `role="alert"`. Enter submits the form.
+
 ## Data model
 
 ```mermaid

@@ -57,3 +57,13 @@ Proof:       <what ran for real, with results>
 Review:      <n> rounds by code-reviewer; fixed: <…>; remaining: <none | …>
 Unverified:  <what was not run and why>
 ```
+
+## Gotchas
+
+- A test that passes only on retry is a failure to investigate; retries can hide flaky failures such as the
+  body-parser `400` (`docs/runbooks/troubleshooting.md`), so validate with `TEST_RETRIES=0`.
+- PostgreSQL specs are `describe.skip` while MongoDB is active: a green `pnpm test` says nothing about
+  Postgres until the PGlite copy has run.
+- Decorator metadata and bundling bugs pass every unit test and show only when the built bundle boots
+  (troubleshooting: Rollup and DI rows).
+- `pnpm test` does not run the web tests; run `pnpm nx test @exodus/web` for any `apps/web` change.

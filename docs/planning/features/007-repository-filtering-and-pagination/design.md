@@ -67,6 +67,10 @@ Limits: `first` 1–100 (default 20), 1 000 values per `in`/`notIn`, 8 levels of
 | `POSTGRES_STATEMENT_TIMEOUT_MS` | 10000 | Server-side limit per statement; invalid values fall back to the default |
 | `queryTimeoutMs` (MongoDB repository option) | 10000 | `maxTimeMS` on every query |
 
+## UI
+
+None: no user interface.
+
 ## Data model
 
 | Store | Index / column | Migration |

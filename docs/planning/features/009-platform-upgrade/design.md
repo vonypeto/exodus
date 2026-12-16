@@ -46,6 +46,10 @@ sequenceDiagram
 
 Adding an ESM-only dependency: append its scope or name to `ESM_ONLY_PACKAGES` in `jest.config.js`.
 
+## UI
+
+None: no user interface.
+
 ## Data model
 
 None.

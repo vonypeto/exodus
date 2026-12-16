@@ -18,8 +18,14 @@
   - External (skills.sh, pinned in `skills-lock.json`), for `apps/web`: `vercel-react-best-practices`
     (React performance), `frontend-design` (visual direction), `shadcn` (components); also `skill-creator`,
     `find-skills`.
-- **Sub-agents** (`.claude/agents/`): `code-reviewer` (independent review of a diff),
+- **Path rules** (`.claude/rules/`): short rules that load only when you read matching files —
+  `services.md` (services and packages), `web.md` (`apps/web`), `docs.md` (`docs/`, `AGENTS.md`),
+  `migrations.md` (`apps/migration`). Each points at the guide or skill with the detail.
+- **Sub-agents** (`.claude/agents/`): `code-reviewer` (independent review of a diff), `docs-reviewer`
+  (independent review of docs and feature folders),
   `docs-writer` (updates docs/ADRs/planning from a change and drafts the PR description).
 - **Permissions** (`.claude/settings.json`): common read-only and test commands are pre-allowed;
-  reading `.env` secrets, `*.pem`/`*.key` files and `git push` are denied.
+  reading `.env` secrets, `*.pem`/`*.key` files, `git push` and `git commit --no-verify` / `-n` are denied.
+  A PreToolUse hook (`.claude/hooks/protect-generated.mjs`) blocks hand edits to `route-tree.gen.ts`,
+  `pnpm-lock.yaml`, `skills-lock.json` and the third-party skills it pins.
 - Work happens on a feature branch. End every multi-step session with the `handover` skill.

@@ -29,6 +29,8 @@ Exodus is a **NestJS microservice boilerplate** in an Nx + pnpm monorepo:
 Read [`docs/architecture/overview.md`](docs/architecture/overview.md) before changing structure.
 What to build and when it counts as done: [`docs/planning/`](docs/planning/README.md) (roadmap, feature folders with spec, plan and design,
 stories with acceptance criteria, technical analysis). Find or write the story before coding.
+Steps from request to production: [`docs/guides/feature-workflow.md`](docs/guides/feature-workflow.md).
+Terms: [`docs/glossary.md`](docs/glossary.md).
 
 ## Commands
 
@@ -111,6 +113,7 @@ stories with acceptance criteria, technical analysis). Find or write the story b
 - Web (`apps/web`): server state only in TanStack Query, forms with react-hook-form + a zod schema mirroring
   the backend DTO, route guards in `beforeLoad`, calls through `src/lib/api.ts` (`/api/<service>/…`), runtime
   config from `/config.json`, no secrets in the bundle (`docs/guides/frontend.md`).
+- Screens: read `docs/ui/design-system.md` before changing any screen and pass its quality bar before merge.
 - Add or update tests with every behaviour change: unit (in-memory fakes) first, integration for HTTP/DB in
   `apps/<svc>/tests/<entry-app>/` using `setupFixture()` from its `fixture.ts`; test data helpers are
   `generate*` functions in `tests/helpers/generate-*.ts`.
@@ -124,7 +127,7 @@ stories with acceptance criteria, technical analysis). Find or write the story b
 - [ ] Docs updated when behaviour, configuration or architecture changed (`docs/`, ADR if a decision was made).
 - [ ] `.env.sample` updated for new configuration keys.
 - [ ] The pull request description follows `.github/pull_request_template.md` (verified / not verified, deploy notes);
-      gaps left open are in `docs/planning/backlog.md`. No dated status files in `docs/` ([handover guide](docs/guides/handover.md)).
+      gaps left open are in the feature's `plan.md` or, if cross-cutting, `docs/planning/backlog.md`. No dated status files in `docs/` ([handover guide](docs/guides/handover.md)).
 - [ ] Personal and agent session notes only in the git-ignored `.notes/` (personal agent instructions: `CLAUDE.local.md`).
 
 ## Skills and sub-agents

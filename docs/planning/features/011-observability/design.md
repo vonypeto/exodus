@@ -34,6 +34,10 @@ sequenceDiagram
 
 To be defined with the stack choice (header name, readiness path, metric names).
 
+## UI
+
+None: no user interface. Dashboards beyond what the alert needs are out of scope ([spec](spec.md#out-of-scope)).
+
 ## Data model
 
 None.

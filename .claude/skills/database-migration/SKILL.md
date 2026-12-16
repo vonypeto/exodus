@@ -1,6 +1,6 @@
 ---
 name: database-migration
-description: Create, run or revert Exodus database migrations for MongoDB or PostgreSQL using the timestamp convention (<unix-timestamp>-<kebab-name>.ts in apps/migration/migrations/{mongo,postgres}). Use when adding a collection index, table, column or data backfill, or when a Drizzle schema in repositories/postgresql/ changes.
+description: Create, run or revert Exodus database migrations for MongoDB or PostgreSQL using the timestamp convention (<unix-timestamp>-<kebab-name>.ts in apps/migration/migrations/{mongo,postgres}). Use when adding a collection index, table, column or data backfill, or when a Drizzle schema in repositories/postgresql/ changes. Also when asked to "add a migration", "add an index", "run migrations" or "revert a migration".
 ---
 
 # Database migrations
@@ -48,3 +48,12 @@ The runner takes a lock (Mongo lock document / Postgres advisory lock) so two de
 - Postgres: `apps/migration/tests/postgres-migrations.spec.ts` (skipped until Postgres is active; uncomment fixture).
 - ObjectId columns in Postgres are `text COLLATE "C"` (byte order = time order, keyset pagination uses
   the index). New tables must declare them that way.
+
+## Gotchas
+
+- Unique rules depend on the migrations' unique indexes: when the test MongoDB lost its data, the indexes
+  went too and a duplicate email was accepted (`docs/runbooks/troubleshooting.md`). Re-run the migrations.
+- A crashed run leaves `migrations are locked`: in Mongo delete `_migrations/__lock__`; the Postgres advisory
+  lock drops with the session (troubleshooting).
+- A rollback does not undo migrations, so a release only adds columns and indexes, never drops them
+  (`docs/guides/releasing.md`).

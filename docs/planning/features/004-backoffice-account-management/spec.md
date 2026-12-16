@@ -161,7 +161,7 @@ Relies on [001](../001-member-registration/spec.md) AC7, AC8, AC12 (an admin cre
 ## Out of scope
 
 - Changing roles of an existing account.
-- Rotating the predefined admin's password or auditing its creation ([backlog](../../backlog.md)).
+- Rotating the predefined admin's password or auditing its creation ([plan](plan.md#risks-and-follow-ups)).
 - Stopping an admin from suspending or deleting themselves or the last admin ([backlog](../../backlog.md)).
 - An email search box and a role picker on the accounts page (the admin API supports both, see AC6; the page
   filters by status and creates members only).

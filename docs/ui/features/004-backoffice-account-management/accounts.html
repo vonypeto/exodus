@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: /backoffice/accounts (004)</title>
+<!--
+  Static mockup of today's /backoffice/accounts page (apps/web/src/routes/backoffice.accounts.tsx).
+  Self-contained: no scripts, no network. Colours are the tokens in apps/web/src/styles.css;
+  badge colours are Tailwind's emerald and amber, as in components/ui/badge.tsx. Fake data only.
+-->
+<style>
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.21 0.01 260);
+    --card: oklch(1 0 0);
+    --muted: oklch(0.97 0.005 260);
+    --muted-foreground: oklch(0.55 0.02 260);
+    --border: oklch(0.92 0.01 260);
+    --input: oklch(0.92 0.01 260);
+    --ring: oklch(0.55 0.15 265);
+    --primary: oklch(0.45 0.18 265);
+    --primary-foreground: oklch(0.99 0 0);
+    --destructive: oklch(0.58 0.22 27);
+    --emerald-500: oklch(0.696 0.17 162.48);
+    --emerald-700: oklch(0.508 0.118 165.612);
+    --amber-500: oklch(0.769 0.188 70.08);
+    --amber-700: oklch(0.555 0.163 48.998);
+    --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  }
+  * { box-sizing: border-box; border: 0 solid var(--border); margin: 0; }
+  body {
+    min-height: 100vh; background: var(--muted); color: var(--foreground);
+    font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; text-decoration: none; }
+  header { background: var(--background); border-bottom-width: 1px; }
+  .column { max-width: 64rem; margin: 0 auto; padding-left: 1rem; padding-right: 1rem; }
+  nav { display: flex; align-items: center; gap: 1rem; padding-top: 0.75rem; padding-bottom: 0.75rem; }
+  nav .brand { font-weight: 600; }
+  nav .link { color: var(--muted-foreground); }
+  nav .link.active { color: var(--foreground); }
+  nav .end { margin-left: auto; }
+  main { padding-top: 2rem; padding-bottom: 2rem; }
+  main > * + * { margin-top: 1.5rem; }
+  .card { background: var(--card); border-width: 1px; border-radius: 0.75rem; padding: 1.5rem; box-shadow: var(--shadow-sm); }
+  .card-header { margin-bottom: 1rem; }
+  .card-header > * + * { margin-top: 0.25rem; }
+  .card-header.row { display: flex; align-items: center; justify-content: space-between; }
+  h2 { font-size: 1.125rem; line-height: 1.75rem; font-weight: 600; }
+  .description { color: var(--muted-foreground); }
+  .form { display: grid; gap: 0.75rem; }
+  @media (min-width: 40rem) { .form { grid-template-columns: repeat(4, 1fr); align-items: start; } .form .btn { margin-top: 1.5rem; } }
+  .field > * + * { margin-top: 0.375rem; }
+  label { display: block; font-weight: 500; line-height: 1; }
+  input {
+    display: flex; width: 100%; height: 2.25rem; padding: 0.25rem 0.75rem; font: inherit;
+    background: var(--background); border: 1px solid var(--input); border-radius: 0.375rem; box-shadow: var(--shadow-sm);
+  }
+  select { height: 2.25rem; padding: 0 0.5rem; font: inherit; color: inherit; background: var(--background); border: 1px solid var(--border); border-radius: 0.375rem; }
+  select.sm { height: 2rem; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 2.25rem;
+    padding: 0.5rem 1rem; font: inherit; font-weight: 500; border-radius: 0.375rem; cursor: pointer;
+  }
+  .btn.sm { height: 2rem; padding: 0 0.75rem; }
+  .btn.default { background: var(--primary); color: var(--primary-foreground); }
+  .btn.outline { background: var(--background); border: 1px solid var(--input); }
+  .btn.ghost { background: transparent; }
+  .btn.destructive { background: var(--destructive); color: white; }
+  .btn:disabled, select:disabled { opacity: 0.5; pointer-events: none; }
+  .table-wrap { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { height: 2.5rem; padding: 0 0.75rem; text-align: left; font-weight: 500; color: var(--muted-foreground); border-bottom-width: 1px; }
+  td { padding: 0.5rem 0.75rem; border-bottom-width: 1px; }
+  .right { text-align: right; white-space: nowrap; }
+  .right > * + * { margin-left: 0.5rem; }
+  .names { display: flex; gap: 0.5rem; }
+  .badge { display: inline-flex; align-items: center; padding: 0.125rem 0.5rem; border-radius: 0.375rem; font-size: 12px; font-weight: 500; }
+  .badge.success { background: color-mix(in oklch, var(--emerald-500) 10%, transparent); color: var(--emerald-700); }
+  .badge.warning { background: color-mix(in oklch, var(--amber-500) 10%, transparent); color: var(--amber-700); }
+  .more { display: flex; justify-content: center; margin-top: 1rem; }
+  .notes { border: 1px dashed var(--muted-foreground); border-radius: 0.375rem; padding: 1rem; color: var(--muted-foreground); }
+  .notes h3 { font-size: 14px; font-weight: 600; color: var(--foreground); margin-bottom: 0.5rem; }
+  .notes li { margin-left: 1.25rem; }
+</style>
+</head>
+<body>
+<header>
+  <nav class="column">
+    <a class="brand" href="#">Exodus</a>
+    <a class="link" href="#">Account</a>
+    <a class="link active" href="#" aria-current="page">Backoffice</a>
+    <a class="link" href="#">Reports</a>
+    <div class="end"><button class="btn sm ghost" type="button">Sign out</button></div>
+  </nav>
+</header>
+
+<main class="column">
+  <section class="card">
+    <div class="card-header">
+      <h2>New account</h2>
+      <p class="description">The member can sign in a moment later, once auth has projected the account.</p>
+    </div>
+    <form class="form">
+      <div class="field"><label for="new-email">Email</label><input id="new-email" type="email"></div>
+      <div class="field"><label for="new-username">Username</label><input id="new-username"></div>
+      <div class="field"><label for="new-password">Password</label><input id="new-password" type="password" autocomplete="new-password"></div>
+      <button class="btn default" type="button">Create account</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-header row">
+      <h2>Accounts</h2>
+      <select aria-label="Filter by status">
+        <option selected>All statuses</option>
+        <option>ACTIVE</option><option>SUSPENDED</option><option>INACTIVE</option><option>DELETED</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Username</th><th>Email</th><th>Name</th><th>Status</th><th class="right">Actions</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>ada</td><td>ada@example.com</td><td>Ada Lovelace</td>
+            <td><select class="sm" aria-label="Status of ada"><option selected>ACTIVE</option><option>SUSPENDED</option><option>INACTIVE</option></select></td>
+            <td class="right"><button class="btn sm outline" type="button">Edit</button><button class="btn sm destructive" type="button">Delete</button></td>
+          </tr>
+          <tr>
+            <td>alan</td><td>alan@example.com</td>
+            <td><div class="names"><input aria-label="First name" value="Alan"><input aria-label="Last name" value="Turing"></div></td>
+            <td><span class="badge success">ACTIVE</span></td>
+            <td class="right"><button class="btn sm default" type="button">Save</button><button class="btn sm ghost" type="button">Cancel</button></td>
+          </tr>
+          <tr>
+            <td>grace</td><td>grace@example.com</td><td>Grace Hopper</td>
+            <td><select class="sm" aria-label="Status of grace"><option>ACTIVE</option><option selected>SUSPENDED</option><option>INACTIVE</option></select></td>
+            <td class="right"><button class="btn sm outline" type="button">Edit</button><button class="btn sm destructive" type="button">Delete</button></td>
+          </tr>
+          <tr>
+            <td>linus</td><td>linus@example.com</td><td>—</td>
+            <td><select class="sm" aria-label="Status of linus"><option>ACTIVE</option><option>SUSPENDED</option><option selected>INACTIVE</option></select></td>
+            <td class="right"><button class="btn sm outline" type="button">Edit</button><button class="btn sm destructive" type="button">Delete</button></td>
+          </tr>
+          <tr>
+            <td>olduser</td><td>olduser@example.com</td><td>—</td>
+            <td><select class="sm" aria-label="Status of olduser" disabled><option>ACTIVE</option><option>SUSPENDED</option><option>INACTIVE</option><option selected>DELETED</option></select></td>
+            <td class="right"><button class="btn sm outline" type="button" disabled>Edit</button><button class="btn sm destructive" type="button" disabled>Delete</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="more"><button class="btn outline" type="button">Load more</button></div>
+  </section>
+
+  <aside class="notes">
+    <h3>Mockup notes (not part of the page)</h3>
+    <ul>
+      <li>The "alan" row is in edit mode: the status shows as a badge and Save / Cancel replace Edit / Delete.</li>
+      <li>Delete opens the browser's confirm dialog: "Delete ada? They can no longer sign in."</li>
+      <li>Other states: "Loading…" as the only row while loading; "No accounts." when empty; server errors in an
+        alert under the Accounts title; "Creating…" and "Loading…" on the buttons while pending.</li>
+      <li>The status lists omit <code>PENDING</code>, as the page does today (backlog).</li>
+    </ul>
+  </aside>
+</main>
+</body>
+</html>

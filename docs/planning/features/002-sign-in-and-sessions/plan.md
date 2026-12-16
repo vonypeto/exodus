@@ -97,7 +97,12 @@ MongoDB is active.
 ## Risks and follow-ups
 
 - The failure counter is per identifier string: the email and the username of one account are counted
-  separately (up to 10 guesses per 15 minutes), and there is no per-IP limit ([backlog](../../backlog.md)).
+  separately (up to 10 guesses per 15 minutes), and there is no per-IP limit. Fix: count failures per account
+  and add a per-IP limit.
 - Concurrent refresh: if the winner stores its new session after the loser revoked the family, that new session
-  stays valid ([backlog](../../backlog.md)). The web app avoids this by refreshing one at a time.
+  stays valid. The web app avoids this by refreshing one at a time. Fix: check the family is not revoked after
+  inserting the new session, or revoke sessions created later.
 - Tokens in `sessionStorage` are readable by any XSS ([backlog](../../backlog.md)).
+- UI gap: when renewal fails the web app does not open `/login`; the page shows the error and the header
+  keeps its signed-in links until the next navigation.
+- UI gap: a signed-in user can still open `/login` and `/register` (no redirect).

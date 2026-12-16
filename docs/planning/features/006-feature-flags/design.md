@@ -64,6 +64,60 @@ splits it.
 
 **`featureEnabled(config: ConfigService, flag: string): boolean`** (`@exodus/nestjs-infra`)
 
+## UI
+
+No new screens. Flags only show or hide the header links and the two backoffice pages (all routes:
+[navigation map](../../../ui/design-system.md#navigation-map)).
+
+**Screens**
+
+| Screen | Route | Who sees it | Purpose |
+|---|---|---|---|
+| Header links "Backoffice", "Reports" | every page | admin, with the page's flag on | Open a backoffice page |
+| Accounts | `/backoffice/accounts` | admin, `admin-accounts` on | Layout: [004](../004-backoffice-account-management/design.md#ui) |
+| Reports | `/backoffice/reports` | admin, `admin-reports` on | Layout: [005](../005-reports-and-audit-log/design.md#ui) |
+
+**Screen flow**
+
+```mermaid
+flowchart LR
+    H["Home, /"] -->|"admin"| B["Accounts, /backoffice/accounts"]
+    B -->|"admin-accounts off"| A["Account, /account"]
+    R["Reports, /backoffice/reports"] -->|"admin-reports off"| A
+```
+
+**Wireframes:** the header for an admin; members always see the last one
+
+```text
+Both flags on:
+┌──────────────────────────────────────────────────────────┐
+│ Exodus  Account  Backoffice  Reports        [ Sign out ] │
+└──────────────────────────────────────────────────────────┘
+admin-accounts off, admin-reports on:
+┌──────────────────────────────────────────────────────────┐
+│ Exodus  Account  Reports                    [ Sign out ] │
+└──────────────────────────────────────────────────────────┘
+Both flags off:
+┌──────────────────────────────────────────────────────────┐
+│ Exodus  Account                             [ Sign out ] │
+└──────────────────────────────────────────────────────────┘
+```
+
+**States:**
+
+- **Loading:** the app shows nothing until `/config.json` has been read.
+- **Flag on:** the link shows and the page opens ([004](../004-backoffice-account-management/design.md#ui),
+  [005](../005-reports-and-audit-log/design.md#ui)).
+- **Flag off:** the link is gone and opening the page sends an admin to `/account`. With `admin-accounts`
+  off, an admin who signs in lands on `/account`.
+- **Error:** if `/config.json` cannot be fetched or answers with an error status, every flag is off, with no
+  message. If it is not valid JSON, `loadConfig()` throws during startup and the app stays blank
+  ([plan](plan.md#risks-and-follow-ups)).
+- **No access:** members never see the links; flags do not change that.
+
+**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). A hidden
+link is removed, not disabled, so the keyboard path skips it.
+
 ## Data model
 
 None.

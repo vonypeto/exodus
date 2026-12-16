@@ -9,6 +9,8 @@ feature. Pick the row that matches what you want to do.
 | I want to… | Read |
 |---|---|
 | Know what to build and when it is done | [planning/roadmap.md](planning/roadmap.md) → its folder in [planning/features/](planning/features/) (spec, plan, design); process and templates in [planning/README.md](planning/README.md) |
+| Take a request from idea to production (steps, roles, briefs) | [guides/feature-workflow.md](guides/feature-workflow.md) |
+| Look up a term (AC, projection, quality bar…) | [glossary.md](glossary.md) |
 | Develop, deploy and test locally | [guides/getting-started.md](guides/getting-started.md) |
 | Deploy to development, staging, production (CI/CD) | [guides/environments.md](guides/environments.md) |
 | Version, release, hotfix, roll back | [guides/releasing.md](guides/releasing.md) |
@@ -33,6 +35,8 @@ feature. Pick the row that matches what you want to do.
 |---|---|
 | Add a feature | Spec, plan and design first ([planning/README.md](planning/README.md), `project-planning` skill); code with the `nestjs-feature` skill ([SKILL.md](../.claude/skills/nestjs-feature/SKILL.md)); event-sourced: `event-sourcing` skill |
 | Build web pages (React SPA, backoffice), feature flags | [guides/frontend.md](guides/frontend.md) |
+| Design or change a screen (UI/UX design system, navigation, patterns, accessibility) | [ui/design-system.md](ui/design-system.md) |
+| Make, approve and find screen mockups per feature | [ui/README.md](ui/README.md) |
 | Write code the house way (SOLID, DRY, errors, logging, layout) | [guides/coding-standards.md](guides/coding-standards.md) |
 | Query data: filters, cursor pages, indexes, scaling | [guides/repository-filtering-and-scaling.md](guides/repository-filtering-and-scaling.md) |
 | Test: unit, contract, integration fixtures | [guides/testing.md](guides/testing.md) |

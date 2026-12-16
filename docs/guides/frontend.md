@@ -1,7 +1,8 @@
 # Frontend: the web app (`apps/web`)
 
 A single-page app for members (sign in, register, own account) and the backoffice (accounts CRUD, reports).
-It talks to the services' REST APIs with the auth service's JWTs.
+It talks to the services' REST APIs with the auth service's JWTs. This guide is the how-to; screens,
+navigation, components, patterns and accessibility are in the [design system](../ui/design-system.md).
 
 ## Stack
 
@@ -43,9 +44,8 @@ apps/web/
     lib/                        api.ts (fetch + refresh), session.ts (tokens), config.ts (flags), types.ts
 ```
 
-Routes: `/login`, `/register`, `/account`, `/backoffice/accounts`, `/backoffice/reports`. `/` sends admins to
-the backoffice and members to `/account`. Backoffice routes call `requireAdmin(context, flag)`
-(`src/features/backoffice/require-admin.ts`) in `beforeLoad`.
+Every route, who can open it and where others are sent: [navigation map](../ui/design-system.md#navigation-map).
+Backoffice routes call `requireAdmin(context, flag)` (`src/features/backoffice/require-admin.ts`) in `beforeLoad`.
 
 ## Run, test, build
 
@@ -62,8 +62,7 @@ The services must be running for anything past the login page.
 
 ## Components
 
-In `src/components/ui` now: `button`, `input`, `label`, `card`, `badge`, `alert`, `table`, plus
-`components/form-field.tsx` (label + input + error message).
+What is in `src/components` today, with variants and when to use each: [design system](../ui/design-system.md#components).
 
 Add these when a screen needs them, not before:
 
@@ -83,8 +82,10 @@ the `@/lib/utils` `cn()` import, or add a `components.json` first if you want th
 ## Best practices
 
 - **Server state lives only in TanStack Query.** Query keys name the resource and its parameters
-  (`['accounts', status]`, `['reports', 'summary', days]`); after a mutation, invalidate the key prefix. No
-  copies of server data in `useState` or a global store.
+  (`['accounts', status]`, `['reports', 'summary', days]`). After an update or delete, put the server's
+  response into the cache (`setQueryData` / `setQueriesData`), because the lists are projections and a refetch
+  may still return the old row; invalidate the key prefix only after a create (`['accounts']`). No copies of
+  server data in `useState` or a global store.
 - **Forms**: react-hook-form + a zod schema that mirrors the backend DTO (comment which one, e.g.
   `// Mirrors CreateMemberDto`). The services still validate; the schema is for fast feedback.
 - **Route guards in `beforeLoad`** (redirect before rendering). Token claims decide only what the UI shows;
@@ -95,8 +96,8 @@ the `@/lib/utils` `cn()` import, or add a `components.json` first if you want th
   never from build-time `import.meta.env`: one image runs in every environment.
 - **Code splitting** is automatic per route (`autoCodeSplitting` in the router plugin). Keep heavy libraries
   inside the route that needs them.
-- **Accessibility**: every input has a `<label htmlFor>`; errors use `aria-invalid` and `aria-describedby` (see
-  `FormField`); buttons are `<button>`, links are `<Link>`.
+- **UI and accessibility**: follow the [design system](../ui/design-system.md) ([patterns](../ui/design-system.md#patterns),
+  [accessibility](../ui/design-system.md#accessibility)) and pass its quality bar.
 - **No secrets in the bundle.** Everything in `dist/web` is public.
 - **Token storage trade-off.** Tokens are in `sessionStorage` (`src/lib/session.ts`): they survive a reload, not
   a closed tab, and any XSS can read them. `src/lib/api.ts` refreshes once on a `401` (single flight, because
@@ -108,7 +109,7 @@ the `@/lib/utils` `cn()` import, or add a `components.json` first if you want th
 One comma-separated env var, `FEATURE_FLAGS=a,b`. Unset means every flag is off. Today only the web app reads
 it: flags hide pages and nav links, they do not protect APIs (an admin can still call an API whose page is
 off). Keep names kebab-case: the value is written into `/config.json` unescaped, so a `"` or `\` breaks the
-app ([backlog](../planning/backlog.md)).
+app ([006 plan](../planning/features/006-feature-flags/plan.md#risks-and-follow-ups)).
 
 | Where | How |
 |---|---|

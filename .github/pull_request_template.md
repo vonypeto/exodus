@@ -18,9 +18,18 @@
 
 <!-- New env vars or secrets, migrations to run, topics/streams, order of deploys. "None" if none. -->
 
+## Data and indexes
+
+<!-- New collections, tables or indexes; the migration file name; expected size. "None." if none. -->
+
+## Feature flags
+
+<!-- Flags added or changed, their default per environment, who switches them on. "None." if none. -->
+
 ## Checklist
 
 - [ ] Acceptance criteria of the story each have a test
 - [ ] Docs updated where this change made them untrue (architecture, API, guides, `.env.sample`)
-- [ ] New decision recorded as an ADR; new gaps added to `docs/planning/backlog.md`
+- [ ] New decision recorded as an ADR; new gaps added to the feature's `plan.md` or, if cross-cutting, `docs/planning/backlog.md`
+- [ ] UI changes pass the design-system quality bar (or no UI change)
 - [ ] Feature status updated in its `spec.md` and `docs/planning/roadmap.md`; `plan.md` maps each acceptance criterion to its test

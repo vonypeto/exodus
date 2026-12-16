@@ -95,7 +95,17 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 ## Risks and follow-ups
 
 - `BOOTSTRAP_ADMIN_*` values skip the registration input rules; the predefined admin's creation is not audited
-  and its password is never rotated ([backlog](../../backlog.md)).
+  and its password is never rotated. Fix: validate the values with the registration rules at startup and
+  refuse to start; rotate through a normal admin password reset; audit the creation from the service.
 - An admin can suspend or delete themselves or the last admin ([backlog](../../backlog.md)).
 - The email filter scans the read model; fine for admin use, not for large public search
   ([repository filtering guide](../../../guides/repository-filtering-and-scaling.md)).
+- UI gap: the accounts page has no email search and no phone number in the inline edit; both exist only in
+  the admin API.
+- UI gap: creating an account shows no success message, and a create error shows in the table's alert, not
+  by the form.
+- UI gap: after "Edit", "Save" or "Cancel" the pressed button disappears and focus is not moved.
+- UI gap: the edit row does not save on Enter or cancel on Escape, Save has no pending label, and its inputs
+  have no `maxLength`; make it a form with the profile form's rules.
+- UI gap: the "New account" form has no `noValidate` (the browser checks the email first), zod's default
+  email message and other username wording than `/register` (`features/backoffice/account-form.tsx`).

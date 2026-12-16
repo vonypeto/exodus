@@ -99,6 +99,10 @@ sequenceDiagram
 **Per-environment values:** `environment: development | staging | production`; the selected block is merged
 over the defaults and wins over `-f`/`--set`. Keys per chart: [environments.md](../../../guides/environments.md).
 
+## UI
+
+None: no user interface.
+
 ## Data model
 
 None.

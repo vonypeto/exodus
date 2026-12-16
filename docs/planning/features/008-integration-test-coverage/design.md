@@ -53,6 +53,10 @@ would.
 Fixtures (`apps/<svc>/tests/<entry-app>/fixture.ts`, `setupFixture()`), spec layout, commands and test
 settings: [testing.md](../../../guides/testing.md).
 
+## UI
+
+None: no user interface.
+
 ## Data model
 
 None.

@@ -147,6 +147,77 @@ Authorization: Bearer <access token>
 { "keys": [{ "kty": "EC", "crv": "P-256", "x": "…", "y": "…", "kid": "auth-1", "alg": "ES256", "use": "sig" }] }
 ```
 
+## UI
+
+Built from the [design system](../../../ui/design-system.md#patterns); the header and every route are in the
+[navigation map](../../../ui/design-system.md#navigation-map).
+
+**Screens**
+
+| Screen | Route | Who sees it | Purpose |
+|---|---|---|---|
+| Sign in | `/login` | visitor | Sign in with email or username and password |
+| Header: "Sign out" | every page | signed-in user | End the session |
+| Home | `/` | everyone | Redirect only, no screen of its own |
+
+**Screen flow**
+
+```mermaid
+flowchart LR
+    H["Home, /"] -->|"signed out"| L["Sign in, /login"]
+    H -->|"member"| A["Account, /account"]
+    H -->|"admin"| B["Accounts, /backoffice/accounts"]
+    B -->|"admin-accounts off"| A
+    L -->|"Sign in"| H
+    L -->|"Create one"| R["Create an account, /register"]
+    P["Any page, signed in"] -->|"Sign out"| L
+    P -->|"session ended, next navigation"| L
+```
+
+**Wireframes:** `/login`, then the header signed in and signed out (links that depend on flags:
+[006](../006-feature-flags/design.md#ui))
+
+```text
+┌──────────────────────────────────────┐
+│ Sign in                              │
+│ No account? Create one               │
+│                                      │
+│ [ alert: why sign-in failed ]        │
+│ Email or username                    │
+│ [                                  ] │
+│ Password                             │
+│ [                                  ] │
+│ [             Sign in              ] │
+└──────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────┐
+│ Exodus  Account  Backoffice  Reports        [ Sign out ] │
+└──────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│ Exodus                                           Sign in │
+└──────────────────────────────────────────────────────────┘
+```
+
+**States:**
+
+- **Checking:** an empty field shows "Enter your email or username" or "Enter your password" under it; nothing
+  is sent.
+- **Loading:** the button reads "Signing in…" and is disabled.
+- **Error:** a refused sign-in (wrong password, disabled account, too many attempts) shows the service's
+  message in the alert.
+- **Success:** the app opens `/`, which sends members to `/account` and admins to `/backoffice/accounts` (or
+  `/account` when `admin-accounts` is off).
+- **Sign out:** "Sign out" calls logout (errors ignored), forgets the tokens and cached data, and opens
+  `/login`; the header then shows "Sign in".
+- **Session expired:** an expired access token is renewed once and the request retried, unseen. If renewal
+  fails, the tokens are forgotten and the page shows the request's error; the header keeps its signed-in
+  links until the next navigation, and a guarded page then sends the user to `/login`.
+- **No access:** none; `/login` is public. A signed-in user can open it too.
+
+**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). Both
+fields have labels and `autocomplete` (`username`, `current-password`); field errors are tied to their input
+and focus moves to the first invalid field; "Sign out" is a real button.
+
 ## Data model
 
 `sessions` (auth DB), one document per refresh-token generation:

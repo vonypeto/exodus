@@ -113,6 +113,72 @@ GET /reports/audit?first=2
 `actor` is `null` for self-registration. `action`: `account.created`, `account.updated`,
 `account.status-changed`, `account.deleted`. `changes` never holds secrets.
 
+## UI
+
+Built from the [design system](../../../ui/design-system.md#patterns).
+
+**Screens**
+
+| Screen | Route | Who sees it | Purpose |
+|---|---|---|---|
+| Reports | `/backoffice/reports` | admin, `admin-reports` on | Account totals, registrations per day, audit log |
+
+**Screen flow**
+
+```mermaid
+flowchart LR
+    N["Header: Reports"] --> P["Reports, /backoffice/reports"]
+    P -->|"pick a period"| P
+    P -->|"Load more"| P
+    M["Member, or flag off"] -->|"opens the page"| A["Account, /account"]
+    V["Visitor"] -->|"opens the page"| L["Sign in, /login"]
+```
+
+**Wireframe:** `/backoffice/reports`
+
+```text
+[ alert: why a request failed ]
+┌───────────┐┌───────────┐┌───────────┐┌───────────┐┌───────────┐
+│ Accounts  ││ Active    ││ Suspended ││ Inactive  ││ Deleted   │
+│ 4         ││ 3         ││ 1         ││ 0         ││ 0         │
+└───────────┘└───────────┘└───────────┘└───────────┘└───────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│ Registrations per day                       [ Last 30 days   ▾ ] │
+│ Aggregated in the database (MongoDB $facet / PostgreSQL          │
+│ GROUP BY).                                                       │
+│ 2026-12-15  ████████████████████████████████████████████       2 │
+│ 2026-12-16  ██████████████████████                             1 │
+└──────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│ Audit log                                                        │
+│ Every account change, sent as an AuditLogged async event and     │
+│ stored by the report service.                                    │
+│ When                    Action            Account By     Changes │
+│ 12/16/2026, 10:40:00 AM (account.deleted) Ci4d…   Ci4d…  {}      │
+│ 12/16/2026, 10:12:00 AM (account.created) Ci4e…   self   {…}     │
+│                          [ Load more ]                           │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+`(account.deleted)` is the action badge. "Account" and "By" show account ids; "By" shows "self" for a
+self-registration. "When" uses the browser's locale (`toLocaleString()`, with seconds). There is no
+`PENDING` card, so the four status cards can add up to less than "Accounts" ([backlog](../../backlog.md)).
+
+**States:**
+
+- **Loading:** each figure shows "—"; the per-day list and the audit table body are empty.
+- **Empty:** "No registrations in this period."; a status with no accounts shows 0. An empty audit log shows
+  only the column headings.
+- **Error:** one alert at the top shows the totals' message, or else the audit log's.
+- **Period:** "Last 7 days", "Last 30 days" (default) or "Last 90 days"; a change reloads the totals and the
+  per-day list.
+- **More pages:** "Load more" shows only while older entries exist; it reads "Loading…" while they load.
+- **No access:** a visitor is sent to `/login`; a member, or an admin with `admin-reports` off, to `/account`.
+
+**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). The period
+control is named "Period". Each bar's count is also shown as text, so the chart needs no colour or shape to
+read.
+
 ## Data model
 
 Two independent records (no relation).

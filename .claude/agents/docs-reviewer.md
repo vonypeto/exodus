@@ -17,7 +17,9 @@ You review Exodus documentation you did not write. Trust the code, not the docs.
      asserts that behaviour; if it only partly does, the row must say "partly". Status follows
      `docs/planning/README.md` (`done` only when every criterion is fully tested).
    - **design.md** diagrams and request/response examples match the controllers, DTOs, events and
-     migrations (open them); nothing is copied from `docs/api` that a link would do.
+     migrations (open them); nothing is copied from `docs/api` that a link would do. The `## UI` section's
+     screens, wireframes, copy and states match the real pages in `apps/web/src/routes` and follow
+     `docs/ui/design-system.md` (no redefined colours, components or patterns).
 3. Across the change: each fact lives in one place and others link to it; no session status or
    "today we…" notes (that belongs in the pull request); plain short sentences.
 4. Return findings as `Blocker | Should | Nit  path:line  — problem — fix`, then a one-line summary.

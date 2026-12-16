@@ -128,6 +128,70 @@ MemberAccountStatusChanged   { "status": "SUSPENDED", "reason": "chargeback" }
 from `PATCH /accounts/me`: actor and target are the member, `changes` the fields sent. `account.status-changed`: actor is the admin,
 `changes` is `{ status, reason }`.
 
+## UI
+
+Built from the [design system](../../../ui/design-system.md#patterns).
+
+**Screens**
+
+| Screen | Route | Who sees it | Purpose |
+|---|---|---|---|
+| Account | `/account` | any signed-in user | See username, email and status; edit first and last name |
+| Status control | `/backoffice/accounts`, Status column | admin, `admin-accounts` on | Change an account's status; page layout in [004](../004-backoffice-account-management/design.md#ui) |
+
+**Screen flow**
+
+```mermaid
+flowchart LR
+    V["Visitor"] -->|"opens /account"| L["Sign in, /login"]
+    M["Signed-in user"] -->|"Account link"| A["Account, /account"]
+    A -->|"Save"| A
+    B["Accounts, /backoffice/accounts"] -->|"pick a status"| B
+```
+
+**Wireframes:** `/account`, then one row's status control on the accounts page
+
+```text
+┌──────────────────────────────────────┐
+│ ada                                  │
+│ ada@example.com · (ACTIVE)           │
+│                                      │
+│ [ alert: why saving failed ]         │
+│ First name                           │
+│ [ Ada                              ] │
+│ Last name                            │
+│ [ Lovelace                         ] │
+│ [ Save ]  Saved                      │
+└──────────────────────────────────────┘
+
+Status column, one row:
+┌───────────────┐
+│ ACTIVE      ▾ │  options: ACTIVE, SUSPENDED, INACTIVE
+└───────────────┘
+```
+
+The options are every status except `PENDING` (and `DELETED`, which only Delete sets). A `PENDING` row has no
+matching option, so its control shows `ACTIVE` ([backlog](../../backlog.md)).
+
+The title is the username; `(ACTIVE)` is the status badge.
+
+**States:**
+
+- **Loading:** `/account` loads the profile before the page shows; there is no loading view of its own.
+- **Empty:** a first or last name never set shows an empty field.
+- **Saving:** the button reads "Saving…" and is disabled.
+- **Error:** a failed save shows the service's message in the alert above the fields; a failed first load
+  shows the router's default error view.
+- **Success:** "Saved" appears next to the button and the fields keep the new values.
+- **Status control:** a change shows the new status in the row at once (from the response). While any change
+  is sent, every status control is disabled. On error the page alert shows the message and the control goes
+  back to the old status. A deleted row shows `DELETED`, disabled.
+- **No access:** a visitor opening `/account` is sent to `/login`. The status control is on an admin page:
+  [004](../004-backoffice-account-management/design.md#ui).
+
+**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). Fields
+have labels; each status control is named "Status of {username}".
+
 ## Data model
 
 No new records or indexes. Fields this feature writes (records defined in

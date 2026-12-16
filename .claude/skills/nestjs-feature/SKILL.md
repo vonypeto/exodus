@@ -75,3 +75,14 @@ features/<feature>/
 - Every new query has a matching index (repository factory + migration).
 - `pnpm typecheck` and `TEST_RETRIES=0 pnpm test` green; `pnpm nx build @exodus/<service>` still bundles;
   then the `validate-change` skill.
+
+## Gotchas
+
+From `docs/runbooks/troubleshooting.md`:
+
+- Rollup `"X" is not exported by …`: an interface was imported without `import type` into a decorated
+  constructor or method.
+- Bundle starts but DI fails with `Object`: decorator metadata was not emitted; the build must use
+  `tsconfig.base.json`, as `tools/rollup/service.config.mjs` does.
+- Integration test gets `400 Bad Request` on a valid body: several Nest apps ran at once in one Jest worker.
+  Keep `maxConcurrency: 1` and validate with `TEST_RETRIES=0`.

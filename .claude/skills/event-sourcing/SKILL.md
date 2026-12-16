@@ -1,6 +1,6 @@
 ---
 name: event-sourcing
-description: Add or change commands, events, aggregate state and projection handlers in the Exodus Arque event-sourcing setup (e.g. the Account aggregate), cross-service projections, and async events for side effects. Use when a change touches aggregates/, projections/, EventType in @exodus/common, or async events between services.
+description: Add or change commands, events, aggregate state and projection handlers in the Exodus Arque event-sourcing setup (e.g. the Account aggregate), cross-service projections, and async events for side effects. Use when a change touches aggregates/, projections/, EventType in @exodus/common, or async events between services, or when asked to "add an event", "add a command", "add a projection handler" or "send an async event".
 ---
 
 # Event sourcing with Arque
@@ -65,3 +65,13 @@ state (ADR 0009). Examples: `AccountCreated` (`types/async-event/account.ts`) an
 
 Arque saves events then publishes to Kafka (dual write). Don't rely on "exactly once"; design consumers to
 tolerate duplicates and gaps (see `docs/adr/0002-event-sourcing-with-arque.md`).
+
+## Gotchas
+
+- An async-event handler that throws on every attempt is retried forever and its consumer lag grows; catch
+  and return for errors that can never succeed (`docs/runbooks/troubleshooting.md`).
+- A new projection sees only events routed after it first starts: accounts created earlier are missing from
+  its state (`docs/planning/backlog.md`). Deploy consumers before `account`.
+- Projections lag: a login right after registering can get `401` until auth's projection has the credential;
+  the web app retries (troubleshooting, feature 001).
+- A failed `AuditLogged` dispatch is logged, not retried, so that change is never audited (ADR 0010).

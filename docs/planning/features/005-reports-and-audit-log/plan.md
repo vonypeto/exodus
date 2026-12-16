@@ -97,3 +97,5 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 - `byStatus` scans the whole read model on each request; fine at current size, cache or pre-aggregate if it
   grows.
 - The audit log has no filter yet; `audit_logs` already has a `target` index for a per-account view.
+- UI gap: the audit table has no loading or empty message; it shows only its headings. Registrations per
+  day have no loading message either.

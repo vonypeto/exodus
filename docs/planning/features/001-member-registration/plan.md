@@ -98,6 +98,15 @@ state), `apps/account/tests/account-projection/account-projection.spec.ts` (read
 - The password hash sits in the immutable event store and stream
   ([ADR 0003](../../../adr/0003-auth-owns-credentials.md)).
 - If the publish fails after the save, the caller gets `500` although the account exists; a retry then gets `409`.
-- No registration rate limit ([backlog](../../backlog.md)). Reservations after a delete: [spec](spec.md) FR-4.
-- An admin can send an empty `roles` list ([spec](spec.md) FR-2, [backlog](../../backlog.md)).
+- No registration rate limit, so accounts can be spammed: add a per-IP limit in Redis, like auth's login
+  throttler.
+- Reservations are never released ([spec](spec.md) FR-4): a deleted account's email and username can never
+  be used again. If users need to re-register, release the keys on delete.
+- An admin can send an empty `roles` list and create an account with no role ([spec](spec.md) FR-2): reject
+  an empty list.
 - No backfill for projections that start late ([backlog](../../backlog.md)).
+- UI gap: if sign-in still fails after the 10 retries, `/register` shows that error although the account
+  exists, and a second submit says it is taken.
+- UI gap: the backoffice "New account" form has no roles field; admins set roles through the API only.
+- UI gap: `/register` shows the password rules only after a failed submit; add a hint under the field
+  (`features/auth/register-form.tsx`).

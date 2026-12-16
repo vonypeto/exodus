@@ -37,6 +37,10 @@ sequenceDiagram
 
 None (event types and payloads are unchanged).
 
+## UI
+
+None: no user interface.
+
 ## Data model
 
 Outbox record (fields to confirm in the ADR): event id, target topic or contexts, payload, created at, sent

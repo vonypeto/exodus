@@ -90,8 +90,17 @@ Diagrams (architecture, flows) and request/response contracts: [design.md](desig
 
 ## Risks and follow-ups
 
-- A suspended member keeps API access, including `PATCH /accounts/me`, until their access token expires
-  ([backlog](../../backlog.md)).
-- An empty profile update still stores an event and an audit entry ([backlog](../../backlog.md)).
-- `PENDING` neither blocks nor restores sign-in ([backlog](../../backlog.md)).
+- A suspended member keeps API access, including `PATCH /accounts/me`, until their access token expires (up
+  to 15 minutes). Fix: a shorter token lifetime, or a revocation check in `@exodus/auth-guard`.
+- An empty profile update still stores an event and an audit entry. Fix: return the account unchanged when no
+  field is sent.
+- `PENDING` neither blocks nor restores sign-in: an account moved from suspended to pending stays blocked, one
+  moved from active to pending can still sign in. Decide whether pending blocks sign-in.
 - Admins can suspend themselves or the last admin ([backlog](../../backlog.md)).
+- UI gap: `/account` has no phone number field, although the API accepts one.
+- UI gap: `/account` has no loading or error view of its own (the router's defaults show).
+- UI gap: "Saved" on `/account` is not announced to screen readers (no live region).
+- UI gap: the backoffice status control sends no reason, so status changes from the web are audited
+  without one.
+- UI gap: a status change, suspend included, applies as soon as the select changes, with no confirmation or
+  undo; a slip blocks the member's sign-in.

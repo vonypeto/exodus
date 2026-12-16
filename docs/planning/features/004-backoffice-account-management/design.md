@@ -145,6 +145,85 @@ within those rules yourself ([api/account.md](../../../api/account.md)).
 **`AuditLogged`** contract: [005 design](../005-reports-and-audit-log/design.md#contracts). `changes` per action:
 `account.updated` the fields sent, `account.deleted` `{}`.
 
+## UI
+
+Built from the [design system](../../../ui/design-system.md#patterns).
+
+**Mockups:** [`ui/features/004-backoffice-account-management/`](../../../ui/features/004-backoffice-account-management/README.md)
+(approved: `accounts.html`, matches the current page).
+
+**Screens**
+
+| Screen | Route | Who sees it | Purpose |
+|---|---|---|---|
+| Accounts | `/backoffice/accounts` | admin, `admin-accounts` on | Create, list, filter, edit, change status and delete accounts |
+| Delete confirmation | browser dialog on that page | admin | Confirm a delete |
+
+**Screen flow**
+
+```mermaid
+flowchart LR
+    H["Home, /"] -->|"admin"| P["Accounts, /backoffice/accounts"]
+    P -->|"Edit"| E["Row in edit mode"]
+    E -->|"Save or Cancel"| P
+    P -->|"Delete"| C["Confirm dialog"]
+    C -->|"OK or Cancel"| P
+    M["Member, or flag off"] -->|"opens the page"| A["Account, /account"]
+    V["Visitor"] -->|"opens the page"| L["Sign in, /login"]
+```
+
+**Wireframe:** `/backoffice/accounts`, then a row in edit mode and the delete dialog
+
+```text
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ New account                                                                    │
+│ The member can sign in a moment later, once auth has projected the account.    │
+│ Email              Username           Password                                 │
+│ [              ]   [              ]   [              ]   [ Create account ]    │
+└────────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ Accounts                                                 [ All statuses   ▾ ]  │
+│ [ alert: why the last request failed ]                                         │
+│ Username   Email              Name           Status           Actions          │
+│ ada        ada@example.com    Ada Lovelace   [ ACTIVE    ▾ ]  [Edit] [Delete]  │
+│ bob        bob@example.com    —              [ DELETED   ▾ ]  [Edit] [Delete]  │
+│                                 [ Load more ]                                  │
+└────────────────────────────────────────────────────────────────────────────────┘
+
+Row in edit mode:
+│ ada        ada@example.com    [ Ada ] [ Lovelace ]  (ACTIVE)  [Save] [Cancel]  │
+
+┌───────────────────────────────────────────┐
+│ Delete ada? They can no longer sign in.   │
+│                       [ Cancel ]  [ OK ]  │
+└───────────────────────────────────────────┘
+```
+
+The filter offers "All statuses", `ACTIVE`, `SUSPENDED`, `INACTIVE`, `DELETED`: every status except
+`PENDING`, so pending accounts can only be listed under "All statuses" ([backlog](../../backlog.md)). The status control:
+[003](../003-account-profile-and-status/design.md#ui). In a `DELETED` row the status control, "Edit" and
+"Delete" are disabled.
+
+**States:**
+
+- **Loading:** the table shows one row, "Loading…". "Load more" reads "Loading…" and is disabled while the next
+  page loads.
+- **Empty:** "No accounts." (also when the filter matches nothing).
+- **Error:** one alert above the table shows the message of the request that failed (list, create, edit,
+  status or delete).
+- **Create:** field rules are checked first, with the message under the field. The button reads "Creating…"
+  and is disabled; on success the form clears and the list reloads (the new account shows once it is
+  projected).
+- **Edit:** "Save" is disabled while saving; on success the row leaves edit mode and shows the response.
+- **Delete:** the dialog asks "Delete {username}? They can no longer sign in."; OK shows the row as `DELETED`
+  at once, Cancel changes nothing.
+- **More pages:** "Load more" shows only while another page exists.
+- **No access:** a visitor is sent to `/login`; a member, or an admin with `admin-accounts` off, to `/account`.
+
+**Accessibility:** follows the [design-system defaults](../../../ui/design-system.md#accessibility). The filter
+is named "Filter by status", each status control "Status of {username}", and the edit inputs "First name" and
+"Last name". The delete dialog is the browser's own, so it works with the keyboard.
+
 ## Data model
 
 None of its own: the account read model and event stream belong to

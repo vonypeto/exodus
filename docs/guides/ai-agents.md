@@ -6,8 +6,10 @@
 |---|---|---|
 | `AGENTS.md` | Claude Code, Codex, Cursor, Copilot, Gemini… | Canonical rules, commands, definition of done (keep short) |
 | `CLAUDE.md` | Claude Code | Imports `AGENTS.md` + lists skills and sub-agents |
-| `.claude/settings.json` | Claude Code | Pre-allowed safe commands; denies reading secrets and `git push` |
+| `.claude/settings.json` | Claude Code | Pre-allowed safe commands; denies reading secrets, `git push` and `git commit --no-verify` / `-n` |
+| `.claude/hooks/protect-generated.mjs` | Claude Code (PreToolUse on Edit, Write, MultiEdit, NotebookEdit) | Blocks hand edits to generated or pinned files: `apps/web/src/route-tree.gen.ts`, `pnpm-lock.yaml`, `skills-lock.json` and the third-party skills it pins |
 | `.claude/skills/<name>/SKILL.md` | Claude Code (auto), any agent (by path) | Step-by-step procedures (project and external skills) |
+| `.claude/rules/*.md` | Claude Code | Short rules loaded only when matching files are read (`paths:` globs) |
 | `.claude/agents/*.md` | Claude Code | Sub-agents: `code-reviewer`, `docs-reviewer`, `docs-writer` |
 | `skills-lock.json` | `npx skills` | Pins external skills installed from skills.sh |
 
@@ -58,22 +60,28 @@ Installed here (pinned in `skills-lock.json`), reviewed on 2026-12-16:
 
 Frontend work uses these three; see [frontend.md](frontend.md#agent-skills-for-frontend-work).
 
-## Writing a new project skill
+## Writing a skill
 
-1. `.claude/skills/<kebab-name>/SKILL.md` with frontmatter `name` and a `description` that says **what** and
-   **when** (the agent decides to load it from the description alone).
-2. Body: short steps, exact commands, file paths, a checklist. Link docs instead of copying them.
-3. Keep it true: when a convention changes, update the skill in the same PR.
+A skill lives in `.claude/skills/<kebab-name>/SKILL.md` with frontmatter `name` and `description`.
+
+- **Description:** what it does, then the phrases that should trigger it ("Use when … or when asked to …").
+  The agent decides to load it from the description alone.
+- **Inputs first:** what the skill needs before it starts (a feature folder, a diff range, a driver).
+- **Numbered steps** with exact commands and file paths. Mark the hard stops ("stop if …") and the points
+  where a person must approve before going on.
+- **`## Gotchas`:** the mistakes that really happened here, each with its source (troubleshooting, an ADR,
+  a review). Add one when a new failure shows up.
+- **Helpers beside `SKILL.md`** (`scripts/`, `references/`) instead of long prose; link docs instead of
+  copying them.
+- Procedures live in skills; `AGENTS.md` only names them.
+- Third-party skills are pinned in `skills-lock.json` and not edited here.
+- Keep it true: when a convention changes, update the skill in the same pull request.
 
 ## Session workflow
 
-1. Plan: agent reads `AGENTS.md`, finds the feature and its acceptance criteria in `docs/planning/features/`
-   (`project-planning`; `exodus-architecture` for bigger changes); work on a feature branch.
-2. Build: follow the relevant skill; run `pnpm typecheck` and the touched tests.
-3. Validate: `validate-change` (`code-reviewer` sub-agent, 2+ rounds, QA with `TEST_RETRIES=0` and real-run proof;
-   `docs-reviewer` for docs and planning changes).
-4. Finish: `handover` skill → PR description from the template, docs updated, personal notes in `.notes/`.
-   Commit/push only when asked.
+Agents follow the [feature workflow](feature-workflow.md): spec, design, build, review, QA, pull request,
+with the roles and briefs described there. Work on a feature branch; use `exodus-architecture` before bigger
+changes; end with the `handover` skill. Commit/push only when asked.
 
 ## AI peer review
 
