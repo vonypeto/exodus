@@ -3,10 +3,9 @@
 import commonjs from '@rollup/plugin-commonjs';
 import json from '@rollup/plugin-json';
 import { nodeResolve } from '@rollup/plugin-node-resolve';
-import copy from 'rollup-plugin-copy';
 import swc from 'rollup-plugin-swc3';
 import { existsSync, readFileSync } from 'fs';
-import { writeFile } from 'fs/promises';
+import { copyFile, mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -35,6 +34,17 @@ function workspaceAliases() {
         }
       }
       return null;
+    },
+  };
+}
+
+/** Copies files (e.g. the Dockerfile) next to the bundle once it is written. */
+function copyFiles(files, outDir) {
+  return {
+    name: 'copy-files',
+    async writeBundle() {
+      await mkdir(outDir, { recursive: true });
+      await Promise.all(files.map((file) => copyFile(file, path.join(outDir, path.basename(file)))));
     },
   };
 }
@@ -75,8 +85,8 @@ export function createServiceConfig({ name, appDir }) {
       format: 'cjs',
       sourcemap: true,
       entryFileNames: 'main.js',
-      // Honour `__esModule` on external CJS packages (redlock, ramda, decimal.js…),
-      // matching TypeScript's esModuleInterop; 'default' breaks `new Redlock()`.
+      // Honour `__esModule` on external CJS packages (ioredis, decimal.js…), matching
+      // TypeScript's esModuleInterop; 'default' breaks default-exported classes.
       interop: 'auto',
     },
     external: isExternal,
@@ -97,10 +107,7 @@ export function createServiceConfig({ name, appDir }) {
       }),
       commonjs({ extensions: ['.js', '.ts'] }),
       json(),
-      copy({
-        targets: [{ src: path.join(appDir, 'Dockerfile'), dest: outDir }],
-        copySync: true,
-      }),
+      copyFiles([path.join(appDir, 'Dockerfile')], outDir),
       productionManifest(name, outDir),
     ],
   };

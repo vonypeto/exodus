@@ -11,14 +11,18 @@ function moduleNameMapper(paths) {
   return mapper;
 }
 
+/** Package scopes/names published as ES modules only (path segments in node_modules). */
+const ESM_ONLY_PACKAGES = ['@faker-js', '@nestjs'];
+
 /** @type {import('jest').Config} */
 module.exports = {
   testEnvironment: 'node',
   roots: ['<rootDir>/apps', '<rootDir>/packages'],
   testMatch: ['**/*.spec.ts', '**/*.test.ts'],
   testPathIgnorePatterns: ['/node_modules/', '/dist/'],
-  // ESM-only dependencies that must be transformed to CommonJS for Jest.
-  transformIgnorePatterns: ['/node_modules/(?!.*@faker-js/)'],
+  // ESM-only dependencies that Jest's module loader cannot `require()` yet, so
+  // they are transformed to CommonJS (Node 24 itself loads them natively).
+  transformIgnorePatterns: [`/node_modules/(?!.*(${ESM_ONLY_PACKAGES.join('|')})/)`],
   moduleNameMapper: moduleNameMapper(compilerOptions.paths),
   transform: {
     '^.+\\.(t|j)s$': [
