@@ -39,8 +39,8 @@
 |---|---|
 | auth `app` | health, register, login, refresh, logout, me, JWKS (+ PostgreSQL twin, skipped) |
 | auth `async-event` | `AccountStatusChanged` |
-| account `app` | `POST /internal/accounts`, `GET /accounts/me`, `GET /accounts`, `PATCH /accounts/:id/status` |
-| account `async-event` | `AccountCreated` |
+| account `app` | `GET /accounts/me`, `GET /accounts`, `PATCH /accounts/:id/status` |
+| account `async-event` | `MemberRegistered`, `AccountCreated` |
 | account `account-projection` | created, profile updated, status changed |
 
 ## Technical analysis

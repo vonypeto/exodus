@@ -4,12 +4,10 @@ import { DuplicateKeyError } from '@exodus/repository';
 import {
   AccountDisabledError,
   AccountRole,
-  AccountServiceUnavailableError,
   IdentityTakenError,
   InvalidCredentialsError,
   InvalidRefreshTokenError,
 } from '@exodus/common';
-import type { AccountClient } from '../account-client/account-client';
 import { Credential, CredentialStatus } from '../credential/repositories/credential.repository';
 import type { CredentialRepository } from '../credential/repositories/credential.repository';
 import type { LoginThrottler } from '../login-throttle/login-throttler';
@@ -30,6 +28,7 @@ import type {
   LoginInput,
   Me,
   RegisterInput,
+  Registration,
   TokenPair,
 } from './auth.types';
 import { AuthTokens } from './libs/tokens';
@@ -44,8 +43,6 @@ export class AuthService {
     private readonly credentials: CredentialRepository,
     @Inject(AuthTokens.SessionRepository)
     private readonly sessions: SessionRepository,
-    @Inject(AuthTokens.AccountClient)
-    private readonly accountClient: AccountClient,
     @Inject(AuthTokens.LoginThrottler)
     private readonly throttler: LoginThrottler,
     @Inject(AuthTokens.PasswordHasher)
@@ -56,11 +53,11 @@ export class AuthService {
   ) {}
 
   /**
-   * Saga: create the credential (PENDING) -> create the account -> activate.
-   * If the account service fails, the credential is removed (compensation) so
-   * the user can simply retry.
+   * Creates the credential and the first session. The account itself is created
+   * by the account service when it consumes `MemberRegistered`, which the
+   * controller dispatches; if that dispatch fails it calls `cancelRegistration`.
    */
-  async register(input: RegisterInput, client: ClientInfo): Promise<TokenPair> {
+  async register(input: RegisterInput, client: ClientInfo): Promise<Registration> {
     const email = normalizeIdentifier(input.email);
     const username = normalizeIdentifier(input.username);
     if (
@@ -76,26 +73,28 @@ export class AuthService {
       email,
       username,
       passwordHash: await this.hasher.hash(input.password),
-      status: CredentialStatus.PENDING,
+      status: CredentialStatus.ACTIVE,
       roles: [AccountRole.Member],
       createdAt: now,
       updatedAt: now,
     };
     await this.createCredential(credential);
 
-    try {
-      await this.accountClient.createMemberAccount({ id: credential.id, email, username });
-    } catch (error) {
-      await this.credentials.deleteById(credential.id);
-      this.logger.error(`account creation failed: account=${credential.id.toString()}`);
-      throw new AccountServiceUnavailableError({ cause: error });
-    }
+    const tokens = await this.startSession(credential, client);
+    return { account: credential.id, email, username, tokens };
+  }
 
-    const active = await this.credentials.updateById(credential.id, {
-      status: CredentialStatus.ACTIVE,
-      updatedAt: new Date(),
-    });
-    return this.startSession(active ?? credential, client);
+  /** Compensation when `MemberRegistered` cannot be published: the user can register again. */
+  async cancelRegistration(accountId: ObjectId): Promise<void> {
+    try {
+      await this.sessions.updateMany({ account: accountId, revokedAt: null }, { revokedAt: new Date() });
+      await this.credentials.deleteById(accountId);
+      this.logger.warn(`registration cancelled: account=${accountId.toString()}`);
+    } catch (error) {
+      // Left behind: a credential without an account. Find it by this id and delete it.
+      this.logger.error(`registration cancel failed, needs cleanup: account=${accountId.toString()}`);
+      throw error;
+    }
   }
 
   async login(input: LoginInput, client: ClientInfo): Promise<TokenPair> {

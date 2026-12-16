@@ -1,6 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
-  "types": ["node", "jest"],
+  "types": [
+    "node",
+    "jest"
+  ],
   "compilerOptions": {
     "forceConsistentCasingInFileNames": true,
     "noImplicitOverride": true,

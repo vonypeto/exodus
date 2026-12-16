@@ -17,8 +17,6 @@ import {
 import { AppModule } from '../../src/apps/app/app.module';
 import { AccountConfigKeys } from '../../src/libs/config';
 
-export const TEST_INTERNAL_API_KEY = 'test-internal-key';
-
 /**
  * Boots the real account `AppModule` (controllers, guards, global filter,
  * command and query services, MongoDB read model and event store) on fresh
@@ -43,7 +41,6 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
           AUTH_JWKS_URL: 'http://auth.test/.well-known/jwks.json',
           AUTH_JWT_ISSUER: TEST_JWT_ISSUER,
           AUTH_JWT_AUDIENCE: TEST_JWT_AUDIENCE,
-          INTERNAL_API_KEY: TEST_INTERNAL_API_KEY,
         },
       })
     );

@@ -1,7 +1,6 @@
 import { KeyObject } from 'crypto';
 import { generateKeyPair } from 'jose';
 import { InMemoryRepository } from '@exodus/repository';
-import { AccountClient, CreateAccountRequest } from '../account-client/account-client';
 import { Credential, CredentialStatus } from '../credential/repositories/credential.repository';
 import { InMemoryLoginThrottler } from '../login-throttle/login-throttler';
 import { PasswordHasher } from '../password/password-hasher';
@@ -9,25 +8,11 @@ import { Session } from '../session/repositories/session.repository';
 import { TokenService } from '../token/token.service';
 import { AuthService } from './auth.service';
 import {
-  AccountServiceUnavailableError,
   IdentityTakenError,
   InvalidCredentialsError,
   InvalidRefreshTokenError,
   TooManyAttemptsError,
 } from '@exodus/common';
-
-class FakeAccountClient implements AccountClient {
-  readonly created: CreateAccountRequest[] = [];
-  failNext = false;
-
-  async createMemberAccount(request: CreateAccountRequest) {
-    if (this.failNext) {
-      this.failNext = false;
-      throw new Error('account service down');
-    }
-    this.created.push(request);
-  }
-}
 
 const client = { ip: '127.0.0.1', userAgent: 'jest' };
 const PASSWORD = 'correct horse battery staple';
@@ -35,7 +20,6 @@ const PASSWORD = 'correct horse battery staple';
 async function setup() {
   const credentials = new InMemoryRepository<Credential>(['email', 'username']);
   const sessions = new InMemoryRepository<Session>();
-  const accountClient = new FakeAccountClient();
   const { privateKey } = await generateKeyPair('ES256', { extractable: true });
   const tokens = await TokenService.create({
     privateKey: KeyObject.from(privateKey),
@@ -47,29 +31,31 @@ async function setup() {
   const auth = new AuthService(
     credentials,
     sessions,
-    accountClient,
     new InMemoryLoginThrottler({ maxAttempts: 3, windowSeconds: 60 }),
     new PasswordHasher({ N: 2 ** 10, r: 8, p: 1 }),
     { refreshTokenTtlSeconds: 3600 },
     tokens
   );
-  return { auth, credentials, sessions, accountClient };
+  return { auth, credentials, sessions };
 }
 
-const register = (auth: AuthService) =>
-  auth.register({ email: 'Ada@Example.com', username: 'Ada', password: PASSWORD }, client);
+const REGISTER_INPUT = { email: 'Ada@Example.com', username: 'Ada', password: PASSWORD };
+
+/** Registers Ada and returns her first token pair. */
+const register = async (auth: AuthService) => (await auth.register(REGISTER_INPUT, client)).tokens;
 
 describe('AuthService', () => {
-  test('register creates an ACTIVE credential, the account, and a token pair', async () => {
-    const { auth, credentials, accountClient } = await setup();
+  test('register creates an ACTIVE credential and a token pair, and returns the identity for MemberRegistered', async () => {
+    const { auth, credentials } = await setup();
 
-    const tokens = await register(auth);
+    const registration = await auth.register(REGISTER_INPUT, client);
 
     const credential = await credentials.findOne({ email: 'ada@example.com' });
     expect(credential?.status).toBe(CredentialStatus.ACTIVE);
     expect(credential?.passwordHash).not.toContain(PASSWORD);
-    expect(accountClient.created[0]?.id.equals(credential!.id)).toBe(true);
-    expect(tokens).toMatchObject({ tokenType: 'Bearer', expiresIn: 900 });
+    expect(registration.account.equals(credential!.id)).toBe(true);
+    expect(registration).toMatchObject({ email: 'ada@example.com', username: 'ada' });
+    expect(registration.tokens).toMatchObject({ tokenType: 'Bearer', expiresIn: 900 });
   });
 
   test('register rejects a taken email or username', async () => {
@@ -79,13 +65,14 @@ describe('AuthService', () => {
     await expect(register(auth)).rejects.toBeInstanceOf(IdentityTakenError);
   });
 
-  test('register rolls back the credential when the account service fails', async () => {
-    const { auth, credentials, accountClient } = await setup();
-    accountClient.failNext = true;
+  test('cancelRegistration removes the credential, revokes its session, and frees the identity', async () => {
+    const { auth, credentials, sessions } = await setup();
+    const { account } = await auth.register(REGISTER_INPUT, client);
 
-    await expect(register(auth)).rejects.toBeInstanceOf(AccountServiceUnavailableError);
+    await auth.cancelRegistration(account);
+
     expect(await credentials.count()).toBe(0);
-
+    expect(await sessions.count({ revokedAt: null })).toBe(0);
     await expect(register(auth)).resolves.toBeDefined();
   });
 

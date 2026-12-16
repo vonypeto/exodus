@@ -1,7 +1,10 @@
 import { faker } from '@faker-js/faker';
 import { AccountRole, AccountStatus, AccountType } from '@exodus/common';
 import { ObjectId } from '@exodus/object-id';
-import type { Account } from '../../src/features/account/repositories/account.repository';
+import type {
+  Account,
+  CreateMemberAccountInput,
+} from '../../src/features/account/repositories/account.repository';
 
 /** A read-model row, for specs that seed the projection's output directly. */
 export function generateAccount(overrides: Partial<Account> = {}): Account {
@@ -20,11 +23,11 @@ export function generateAccount(overrides: Partial<Account> = {}): Account {
   };
 }
 
-/** Body of `POST /internal/accounts`, as the auth service sends it. */
-export function generateCreateAccountInput() {
+/** What `MemberRegistered` carries: input for `AccountService.createMemberAccount`. */
+export function generateCreateAccountInput(): CreateMemberAccountInput {
   const suffix = faker.string.alphanumeric(8).toLowerCase();
   return {
-    id: ObjectId.generate().toString(),
+    id: ObjectId.generate(),
     email: `user.${suffix}@example.com`,
     username: `user_${suffix}`,
   };

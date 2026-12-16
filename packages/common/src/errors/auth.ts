@@ -33,12 +33,13 @@ export class TooManyAttemptsError extends DomainError {
   }
 }
 
-export class AccountServiceUnavailableError extends DomainError {
+/** The registration event could not be published; the credential was removed so the user can retry. */
+export class RegistrationUnavailableError extends DomainError {
   constructor(options?: { cause?: unknown }) {
     super(
       DomainErrorKind.Unavailable,
-      'ACCOUNT_SERVICE_UNAVAILABLE',
-      'account service unavailable',
+      'REGISTRATION_UNAVAILABLE',
+      'registration is temporarily unavailable, try again',
       options
     );
   }

@@ -8,10 +8,11 @@ documentation plus AI-agent configuration so people and agents can pick it up qu
 flowchart LR
     Client(["Client"]) -->|"register / login"| Auth["auth<br/>JWT ES256 + JWKS"]
     Client -->|"Bearer token"| Account["account<br/>event-sourced"]
-    Auth -->|"/internal/accounts"| Account
+    Auth -->|"MemberRegistered"| Kafka
     Account -.->|"verify via JWKS"| Auth
     Account -->|"events"| Kafka[["Redpanda"]]
     Kafka -->|"AccountStatusChanged"| Auth
+    Kafka -->|"MemberRegistered"| Account
     Kafka --> Projection["account projection"]
     Auth & Account & Projection --> DB[("MongoDB (active) / PostgreSQL")]
     Auth --> Redis[("Redis")]

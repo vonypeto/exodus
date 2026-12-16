@@ -2,8 +2,6 @@ import { Entity, Repository } from '@exodus/repository';
 import { AccountRole } from '@exodus/common';
 
 export enum CredentialStatus {
-  /** Registration started; the account service has not confirmed the account yet. */
-  PENDING = 'PENDING',
   ACTIVE = 'ACTIVE',
   /** Account suspended/deleted upstream: sign-in blocked, sessions revoked. */
   DISABLED = 'DISABLED',

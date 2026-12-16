@@ -47,13 +47,14 @@ stories with acceptance criteria, technical analysis). Find or write the story b
    consumer. Passwords live only as scrypt hashes in `auth` credentials; refresh tokens only as SHA-256 hashes.
 4. **Event type ids are permanent once deployed.** Never renumber or reuse a deployed `EventType` value; add a
    new event type and keep handling the old one until no stored event uses it.
-5. **Handlers must be idempotent.** Kafka delivers at least once; projections may replay.
+5. **Handlers must be idempotent.** Kafka delivers at least once; projections may replay. In an async-event
+   handler, throwing means "retry this event"; to skip a message that can never succeed, catch, log and return.
 6. **`import type` for type-only imports used in decorated constructors/methods.** SWC emits decorator
    metadata; a non-type import of an interface breaks the Rollup bundle (see `docs/runbooks/troubleshooting.md`).
 7. **Migrations are immutable and timestamped.** Add a new file; never edit an applied one. Keep Postgres
    SQL in sync with the Drizzle schema (`repositories/postgresql/*.postgresql.repository.ts`) in the same change.
-8. **Cross-service calls** go through an interface (e.g. `AccountClient`) with timeout + retry, and target
-   idempotent endpoints. Service-to-service routes live under `/internal/*` and use `InternalApiKeyGuard`.
+8. **Services talk only through async events** (`@exodus/async-event-module`), never synchronous HTTP
+   (ADR 0009). Controllers dispatch after the use case; consumers are idempotent and deduplicated.
 9. **Always validate, never assume.** Builder self-check → independent review (`code-reviewer` sub-agent,
    briefed with the diff and requirements, not conclusions) → QA with real-run proof; at least two review
    rounds for anything that ships. Cite evidence (`file:line`, command output); mark guesses "(hypothesis)"

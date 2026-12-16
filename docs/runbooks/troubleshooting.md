@@ -10,7 +10,8 @@
 | First test run hangs ~1 min | `mongodb-memory-server` downloading `mongod` | Wait once; cached in `~/.cache/mongodb-binaries` |
 | `401 invalid or expired token` on account service | Wrong `AUTH_JWKS_URL`/issuer/audience, or auth restarted with an ephemeral key | Set `AUTH_JWT_PRIVATE_KEY`; check the three `AUTH_*` values match |
 | `429 Too Many Requests` on login | Throttling (5 failures / 15 min / identifier) | Wait `Retry-After` seconds or delete `auth:login-failures:<id>` in Redis (dev) |
-| Register returns `503` | Account service unreachable/failed; credential was rolled back | Check `ACCOUNT_SERVICE_URL` and `INTERNAL_API_KEY`; retry |
+| Register returns `503 REGISTRATION_UNAVAILABLE` | `MemberRegistered` could not be published (Kafka down); the credential was rolled back | Check `KAFKA_BROKERS` and broker health; retry |
+| `GET /accounts/me` is `404` right after register | The account consumer has not processed `MemberRegistered` yet (or `account-asyncevent` is not running) | Check the `account` `--mode asyncevent` workload and its consumer lag |
 | `/accounts/me` lags after register | Projection hasn't processed the event yet | Service falls back to the aggregate; check the projection process is running |
 | `migrations are locked` | A previous run crashed holding the lock | Mongo: delete `_migrations/__lock__`; Postgres: the advisory lock drops with the session |
 | Kafka clients connect then hang | Wrong advertised listener | Host processes use `localhost:919N`; containers use `redpanda-N:9092` |

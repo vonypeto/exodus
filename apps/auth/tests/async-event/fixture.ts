@@ -34,8 +34,6 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
           [AuthConfigKeys.MongoUri]: mongo.uri(),
           AUTH_JWT_ISSUER: 'exodus-auth',
           AUTH_JWT_AUDIENCE: 'exodus',
-          ACCOUNT_SERVICE_URL: 'http://account.test',
-          INTERNAL_API_KEY: 'test-internal-key',
           KAFKA_BROKERS: 'localhost:19092',
           REDIS_ENDPOINT: 'redis://localhost:6399',
           REDLOCK_REDIS_ENDPOINTS: 'redis://localhost:6399',

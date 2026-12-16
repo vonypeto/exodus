@@ -39,9 +39,9 @@ flowchart TB
     end
 
     subgraph account["apps/account"]
-        AccApp["account · app mode<br/>REST /accounts/*, /internal/accounts"]
+        AccApp["account · app mode<br/>REST /accounts/*"]
         AccProj["account · projection mode<br/>events -> read model"]
-        AccAsync["account · async mode<br/>AccountCreated consumer"]
+        AccAsync["account · async mode<br/>MemberRegistered, AccountCreated consumers"]
     end
 
     Mongo[("MongoDB<br/>auth db · account db · event store")]
@@ -50,7 +50,7 @@ flowchart TB
 
     Client -->|HTTPS| AuthApp
     Client -->|"HTTPS + Bearer"| AccApp
-    AuthApp -->|"POST /internal/accounts<br/>x-internal-api-key"| AccApp
+    AuthApp -->|"MemberRegistered"| Kafka
     AccApp -.->|"verify JWT via JWKS"| AuthApp
     AuthApp --> Mongo
     AuthApp --> Redis
@@ -75,7 +75,7 @@ flowchart TB
     R["Repository&lt;T&gt; (token)"]
     M["MongooseRepository"]
     D["DrizzleRepository"]
-    X["Clients / publishers<br/>(AccountClient)"]
+    X["Ports<br/>(LoginThrottler, PasswordHasher)"]
 
     C --> S
     H --> S
@@ -87,36 +87,46 @@ flowchart TB
     R -. alternative .-> D
 ```
 
-Rules: controllers are thin; services hold use cases and throw domain errors; filters map errors to HTTP;
-all infrastructure is injected through Symbol tokens (`AccountTokens`, `AuthTokens`, `InfraTokens`).
+Rules: controllers are thin and dispatch integration events after a use case; services hold use cases and
+throw domain errors; filters map errors to HTTP; all infrastructure is injected through Symbol tokens
+(`AccountTokens`, `AuthTokens`, `InfraTokens`). Services talk to each other only through async events,
+never synchronous HTTP, so one service being down never fails another's request.
 
 ## 5. Runtime views
 
-### Registration (saga with compensation)
+### Registration (event-driven, eventually consistent)
+
+Services never call each other over HTTP: auth publishes `MemberRegistered`, and the account
+service creates the account when it consumes it.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as User
-    participant A as auth
+    participant A as auth app
     participant C as credentials
-    participant AC as account /internal/accounts
-    participant ES as event store + Kafka
+    participant K as Kafka async-event-account
+    participant AA as account async
+    participant ES as event store + stream
     participant P as account projection
 
     U->>A: POST /auth/register
-    A->>C: insert credential (PENDING, scrypt hash)
-    A->>AC: create account {id, email, username} (retry + timeout)
-    alt account service fails
-        A->>C: delete credential (compensation)
-        A-->>U: 503 (safe to retry)
-    else ok
-        AC->>ES: MemberAccountCreated (no secrets)
-        A->>C: status ACTIVE
+    A->>C: insert credential (ACTIVE, scrypt hash) + first session
+    A->>K: MemberRegistered {account, email, username}
+    alt publish fails
+        A->>C: delete credential, revoke session (compensation)
+        A-->>U: 503 REGISTRATION_UNAVAILABLE (safe to retry)
+    else published
         A-->>U: 201 {accessToken, refreshToken}
+        K->>AA: deliver (deduplicated, at least once)
+        AA->>ES: MemberAccountCreated (idempotent on account id)
+        AA->>K: AccountCreated (welcome flow)
         ES-->>P: build accounts read model
     end
 ```
+
+Until the consumer runs, `GET /accounts/me` can return `404` for a moment; clients retry or read
+`/auth/me`, which is available immediately.
 
 ### Account suspended → sign-in blocked
 
@@ -164,4 +174,4 @@ One Docker image per service (`dist/<service>`), deployed as several workloads w
 | Arque dual write (event store → Kafka) can drop a publish | Idempotent consumers; follow-up: outbox / change streams (ADR 0002) |
 | Access tokens valid until expiry after logout | 15-min TTL; refresh revoked immediately (ADR 0004) |
 | Redis is a single node locally | Use a managed/replicated Redis in production |
-| Internal API key is a shared secret | Restrict `/internal/*` with network policies; rotate (runbook) |
+| Account is created asynchronously after register | `/accounts/me` may 404 briefly; consumer is idempotent and deduplicated |

@@ -15,7 +15,6 @@ import {
 import { AccountModule } from '../../features/account/account.module';
 import { AccountConfigKeys, SERVICE_NAME } from '../../libs/config';
 import { AccountController } from './controllers/account.controller';
-import { InternalAccountController } from './controllers/internal-account.controller';
 
 /** `--mode app`: HTTP API. Controllers dispatch integration events after use cases. */
 @Module({
@@ -34,7 +33,7 @@ import { InternalAccountController } from './controllers/internal-account.contro
     AuthGuardModule.forRemoteJwks(),
     AccountModule,
   ],
-  controllers: [HealthController, AccountController, InternalAccountController],
+  controllers: [HealthController, AccountController],
   providers: [AllExceptionsFilterProvider],
 })
 export class AppModule {}

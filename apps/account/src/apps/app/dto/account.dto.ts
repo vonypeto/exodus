@@ -1,6 +1,5 @@
 import { Type } from 'class-transformer';
 import {
-  IsEmail,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -14,25 +13,10 @@ import {
   MinLength,
 } from 'class-validator';
 import { AccountStatus } from '@exodus/common';
-import { IsObjectIdString } from '@exodus/nestjs-infra';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '@exodus/repository';
 
-const USERNAME = /^[a-zA-Z0-9_.-]{3,32}$/;
 /** base64url of a 16-byte id. */
 const CURSOR = /^[A-Za-z0-9_-]{22}$/;
-
-/** Service-to-service: the auth service creates the account it registered. */
-export class CreateInternalAccountDto {
-  /** Exactly 16 bytes, so the account's cursor and `GET /:id` stay valid. */
-  @IsObjectIdString()
-  id!: string;
-
-  @IsEmail()
-  email!: string;
-
-  @Matches(USERNAME, { message: 'username must be 3-32 chars: letters, digits, _ . -' })
-  username!: string;
-}
 
 export class UpdateProfileDto {
   @IsOptional()

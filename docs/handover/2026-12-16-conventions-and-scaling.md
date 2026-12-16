@@ -62,3 +62,16 @@ both bundles build; the auth bundle was smoke-tested over HTTP against a real mo
 - Dev targets renamed: `dev:async` → `dev:asyncevent`; containers use `--mode asyncevent`.
 - `EventType` was cleaned before the first deployment (deprecated ids removed, renumbered 1-3). A local
   event store created before this change holds the old ids: reset it with `docker compose down -v`.
+
+## Update: registration is event-driven (ADR 0009)
+
+- Auth no longer calls the account service over HTTP. `POST /auth/register` creates the credential and session,
+  then the controller dispatches `MemberRegistered` to the account context; on publish failure it undoes the
+  registration and returns `503 REGISTRATION_UNAVAILABLE`.
+- The account `--mode asyncevent` workload creates the account (idempotent on id) and dispatches `AccountCreated`.
+  It now needs the account databases and Kafka producer settings, like the app mode.
+- Removed: `POST/GET /internal/accounts`, `InternalApiKeyGuard`, `INTERNAL_API_KEY`, `ACCOUNT_SERVICE_URL`,
+  the `account-client` feature, `CredentialStatus.PENDING`. The auth app mode now needs `KAFKA_BROKERS`.
+- Behaviour change for clients: right after registering, `GET /accounts/me` can be `404` until the consumer runs.
+- Tests: `apps/auth/tests/app/post-auth-register.spec.ts` (event dispatched; 503 + rollback),
+  `apps/account/tests/async-event/member-registered.spec.ts` (create, redelivery, conflicting id).

@@ -34,7 +34,7 @@ The `clean-code-review` skill applies this checklist automatically.
 | Single responsibility | `AuthService` (use cases) vs `TokenService` (signing) vs `PasswordHasher` (hashing) |
 | Open/closed | New storage = new `Repository<T>` implementation; services don't change |
 | Liskov substitution | Every repository passes `repository.contract.ts` |
-| Interface segregation | `AccountClient`, `LoginThrottler`, `SerializerLike` are tiny interfaces |
+| Interface segregation | `LoginThrottler`, `PasswordHasher`, `SerializerLike` are tiny interfaces |
 | Dependency inversion | Services depend on Symbol tokens (`AuthTokens.*`), never `new` infrastructure |
 
 ## DRY

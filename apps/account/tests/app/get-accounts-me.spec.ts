@@ -1,20 +1,19 @@
 import '../setup';
-import { INTERNAL_API_KEY_HEADER } from '@exodus/auth-guard';
-import { ObjectId } from '@exodus/object-id';
 import { generateCreateAccountInput } from '../helpers/generate-account';
-import { TEST_INTERNAL_API_KEY, setupFixture } from './fixture';
+import { AccountService } from '../../src/features/account/account.service';
+import { setupFixture } from './fixture';
 
 describe('GET /accounts/me', () => {
   test.concurrent('returns the caller right after creation (before the projection runs)', async () => {
-    const { request, signAccessToken, teardown } = await setupFixture();
+    const { module, request, signAccessToken, teardown } = await setupFixture();
     try {
       const input = generateCreateAccountInput();
-      await request.post('/internal/accounts').set(INTERNAL_API_KEY_HEADER, TEST_INTERNAL_API_KEY).send(input).expect(201);
+      await module.get(AccountService).createMemberAccount(input);
 
-      const token = await signAccessToken({ id: ObjectId.from(input.id) });
+      const token = await signAccessToken({ id: input.id });
       const response = await request.get('/accounts/me').set('Authorization', `Bearer ${token}`).expect(200);
 
-      expect(response.body).toMatchObject({ id: input.id, email: input.email, username: input.username });
+      expect(response.body).toMatchObject({ id: input.id.toString(), email: input.email, username: input.username });
     } finally {
       await teardown();
     }

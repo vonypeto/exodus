@@ -1,4 +1,5 @@
 import '../setup';
+import { AsyncEventContexts, AuthAsyncEventType } from '@exodus/common';
 import { generateRegisterInput } from '../helpers/generate-register-input';
 import { registerUser } from '../helpers/register-user';
 import { setupFixture } from './fixture';
@@ -6,15 +7,44 @@ import { setupFixture } from './fixture';
 const ACCESS_TOKEN_TTL_SECONDS = 900;
 
 describe('POST /auth/register', () => {
-  test.concurrent('creates the credential and the account, and returns a token pair', async () => {
-    const { request, accountClient, teardown } = await setupFixture();
+  test.concurrent('creates the credential, returns a token pair and dispatches MemberRegistered to the account service', async () => {
+    const { request, dispatch, teardown } = await setupFixture();
     try {
       const { input, tokens } = await registerUser(request);
 
       expect(tokens).toMatchObject({ tokenType: 'Bearer', expiresIn: ACCESS_TOKEN_TTL_SECONDS });
-      expect(accountClient.created).toContainEqual(
-        expect.objectContaining({ email: input.email, username: input.username })
+      expect(dispatch).toHaveBeenCalledWith(
+        [AsyncEventContexts.Account],
+        expect.objectContaining({
+          type: AuthAsyncEventType.MemberRegistered,
+          payload: expect.objectContaining({
+            email: input.email.toLowerCase(),
+            username: input.username.toLowerCase(),
+          }),
+        }),
+        expect.anything()
       );
+    } finally {
+      await teardown();
+    }
+  });
+
+  test.concurrent('returns 503 REGISTRATION_UNAVAILABLE and undoes the registration when the event cannot be published', async () => {
+    const { request, dispatch, teardown } = await setupFixture();
+    try {
+      const input = generateRegisterInput();
+      dispatch.mockRejectedValueOnce(new Error('kafka unavailable'));
+
+      const response = await request.post('/auth/register').send(input).expect(503);
+
+      expect(response.body).toEqual({
+        error: {
+          code: 'REGISTRATION_UNAVAILABLE',
+          message: 'registration is temporarily unavailable, try again',
+        },
+      });
+      // The identity is free again, so the user can simply retry.
+      await request.post('/auth/register').send(input).expect(201);
     } finally {
       await teardown();
     }

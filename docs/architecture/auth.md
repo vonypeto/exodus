@@ -62,7 +62,7 @@ Successful login resets the counter. Shared across instances through Redis.
 | Stolen access token | Short TTL; sessions revoked on suspend; HTTPS only |
 | Forged tokens | ES256 with private key only in auth; `iss`/`aud`/`typ` checks |
 | Privilege escalation | Roles in token come from auth credentials; `@Roles()` on admin routes |
-| Service impersonation on internal routes | `x-internal-api-key` (timing-safe) + network policy for `/internal/*` |
+| Forged integration events | Kafka is internal only (no public listener) and only our services produce; consumers are idempotent. Payloads are not re-validated (follow-up: schema checks if third parties ever publish) |
 | Secrets in logs/events | No passwords/tokens in events or logs; only hashes persisted |
 
 ## Not included (follow-ups)

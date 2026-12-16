@@ -4,11 +4,22 @@
     "outDir": "./dist",
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
-    "types": ["node", "jest"]
+    "types": [
+      "node",
+      "jest"
+    ],
+    "rootDir": "src"
   },
-  "include": ["src"],
-  "files": ["src/index.ts"],
-  "exclude": ["node_modules", "dist"],
+  "include": [
+    "src"
+  ],
+  "files": [
+    "src/index.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ],
   "references": [
     {
       "path": "../nestjs-config-module"

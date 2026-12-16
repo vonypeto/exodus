@@ -1,5 +1,14 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node", "jest"] },
-  "include": ["src/**/*.ts", "test/**/*.ts", "migrations/**/*.ts"]
+  "compilerOptions": {
+    "types": [
+      "node",
+      "jest"
+    ]
+  },
+  "include": [
+    "src/**/*.ts",
+    "test/**/*.ts",
+    "migrations/**/*.ts"
+  ]
 }

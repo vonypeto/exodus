@@ -17,6 +17,14 @@ export type TokenPair = {
   refreshToken: string;
 };
 
+/** A new member's identity (for the `MemberRegistered` event) and their first token pair. */
+export type Registration = {
+  account: ObjectId;
+  email: string;
+  username: string;
+  tokens: TokenPair;
+};
+
 export type Me = {
   id: ObjectId;
   email: string;

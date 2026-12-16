@@ -13,14 +13,11 @@ export type AuthGuardModuleOptions = {
 export const ACCESS_TOKEN_ALGORITHM = 'ES256';
 /** JOSE header `typ` of access tokens (RFC 9068); refresh tokens never carry it. */
 export const ACCESS_TOKEN_JWT_TYPE = 'at+jwt';
-/** Header carrying the shared secret on service-to-service routes. */
-export const INTERNAL_API_KEY_HEADER = 'x-internal-api-key';
 
 export const AuthGuardConfigKeys = {
   JwksUrl: 'AUTH_JWKS_URL',
   Issuer: 'AUTH_JWT_ISSUER',
   Audience: 'AUTH_JWT_AUDIENCE',
-  InternalApiKey: 'INTERNAL_API_KEY',
 } as const;
 
 /** Options for services that verify tokens with the auth service's JWKS endpoint. */

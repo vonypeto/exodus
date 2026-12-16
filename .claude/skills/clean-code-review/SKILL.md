@@ -21,7 +21,7 @@ Review `git diff main...HEAD` (or the files given). Report **Blocker / Should fi
 - **S**: one reason to change per class; controllers stay thin; no HTTP types in services.
 - **O**: new variants added by a new class/strategy, not a growing `if/switch` on a type field.
 - **L**: implementations honour the contract (`Repository<T>` contract tests must pass for every impl).
-- **I**: depend on the smallest interface (e.g. `SerializerLike`, `AccountClient`), not a fat class.
+- **I**: depend on the smallest interface (e.g. `SerializerLike`, `LoginThrottler`), not a fat class.
 - **D**: depend on abstractions via Symbol tokens; no `new` of infrastructure inside services;
   config via `ConfigService`, not `process.env` (except `main.ts`/bootstrap).
 
@@ -42,7 +42,7 @@ Review `git diff main...HEAD` (or the files given). Report **Blocker / Should fi
 
 ```
 Blocker  apps/auth/src/...:42  Secret in event payload — remove `password` from MemberAccountCreated body.
-Should   packages/...:10       DIP — inject AccountClient via token instead of `new HttpAccountClient()`.
+Should   packages/...:10       DIP — inject LoginThrottler via token instead of `new RedisLoginThrottler()`.
 Nit      ...
 Summary: 1 blocker, 1 should-fix, 2 nits. Typecheck/tests: <ran / not run>.
 ```

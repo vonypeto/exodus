@@ -2,13 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "./dist",
-    "baseUrl": ".",
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
-    "paths": {
-      "@exodus/arque": ["../../packages/arque/dist/index.d.ts"],
-      "@exodus/arque/*": ["../../packages/arque/dist/*"]
-    }
+    "rootDir": "src"
   },
   "include": [
     "src"

@@ -11,7 +11,7 @@ import { DiscoveryModule, DiscoveryService, Reflector } from '@nestjs/core';
 import { joser } from '@exodus/joser';
 import { ObjectId } from '@exodus/object-id';
 import Redis, { Cluster } from 'ioredis';
-import { Consumer, Kafka, logLevel } from 'kafkajs';
+import { Consumer, Kafka, KafkaMessage, logLevel } from 'kafkajs';
 import { Tokens } from './libs/tokens';
 import type { AsyncEventModuleOptions } from './libs/config';
 import type { AsyncEvent, AsyncEventOptions } from './libs/types';
@@ -92,104 +92,95 @@ export class AsyncEventModule
 
     await this.consumer.run({
       partitionsConsumedConcurrently: this.options.concurrency ?? 5,
-      eachMessage: async ({ message, heartbeat }) => {
-        if (
-          !['development', 'staging', 'production'].includes(
-            process.env['NODE_ENV']
-          )
-        ) {
-          const id = <Buffer>message.headers['id'];
-          const type = message.headers['type'].toString('utf8');
+      eachMessage: ({ message, heartbeat }) => this.handleMessage(message, heartbeat),
+    });
+  }
 
-          const handler = this.handlers.get(type);
 
-          if (!handler) {
-            this.options.logger?.warn('handler does not exist', {
-              event: type,
-            });
+  /**
+   * Handles one Kafka message (called by `consumer.run`; public for tests).
+   * At-least-once: if the handler throws, the error propagates so KafkaJS retries
+   * and the offset is not committed, and the deduplication key is released so the
+   * retry is not mistaken for a duplicate. Handlers that want to skip a message
+   * (e.g. a permanent conflict) catch the error and return.
+   */
+  async handleMessage(message: KafkaMessage, heartbeat: () => Promise<void>): Promise<void> {
+    let deduplicationKey: string | null = null;
 
-            return;
-          }
+    if (
+      !['development', 'staging', 'production'].includes(
+        process.env['NODE_ENV']
+      )
+    ) {
+      const id = <Buffer>message.headers['id'];
+      const type = message.headers['type'].toString('utf8');
 
-          if (handler.opts.deduplication && this.redis) {
-            const key = `async-event:${
-              this.options.context
-            }:${type}:${id.toString('hex')}`;
+      const handler = this.handlers.get(type);
 
-            const result = await this.redis.set(
-              key,
-              '1',
-              'PX',
-              handler.opts.deduplication.ttl,
-              'NX'
-            );
+      if (!handler) {
+        this.options.logger?.warn('handler does not exist', {
+          event: type,
+        });
 
-            if (result === null) {
-              this.options.logger?.error('event is a duplicate', {
-                event: type,
-                id: ObjectId.from(id).toString(),
-              });
+        return;
+      }
 
-              return;
-            }
-          }
-        }
+      if (handler.opts.deduplication && this.redis) {
+        const key = `async-event:${
+          this.options.context
+        }:${type}:${id.toString('hex')}`;
 
-        let event: AsyncEvent;
+        const result = await this.redis.set(
+          key,
+          '1',
+          'PX',
+          handler.opts.deduplication.ttl,
+          'NX'
+        );
 
-        try {
-          event = joser.deserialize(JSON.parse(message.value.toString('utf8')));
-        } catch (error) {
-          this.logger.error('failed to deserialize async event', {
-            error,
-            value: message.value.toString('utf8'),
+        if (result === null) {
+          this.options.logger?.error('event is a duplicate', {
+            event: type,
+            id: ObjectId.from(id).toString(),
           });
 
           return;
         }
 
-        const handler = this.handlers.get(event.type);
+        deduplicationKey = key;
+      }
+    }
 
-        if (!handler) {
-          this.options.logger?.warn('handler does not exist', {
-            event: event.type,
-          });
+    let event: AsyncEvent;
 
-          return;
-        }
+    try {
+      event = joser.deserialize(JSON.parse(message.value.toString('utf8')));
+    } catch (error) {
+      // A malformed message can never succeed: skip it instead of blocking the partition.
+      this.logger.error('failed to deserialize async event', {
+        error,
+        value: message.value.toString('utf8'),
+      });
 
-        if (this.options.onAsyncEventReceived) {
-          await this.options
-            .onAsyncEventReceived(event, this.options.context)
-            .catch((error) => {
-              this.options.logger?.error(
-                'error occurred in onAsyncEventReceived hook',
-                {
-                  error,
-                  event,
-                  context: this.options.context,
-                  stack: error instanceof Error ? error.stack : undefined,
-                }
-              );
-            });
-        }
+      return;
+    }
 
-        try {
-          this.options.logger?.verbose(`handling event`, {
-            type: event.type,
-          });
+    const handler = this.handlers.get(event.type);
 
-          const timestamp = new Date();
+    if (!handler) {
+      this.options.logger?.warn('handler does not exist', {
+        event: event.type,
+      });
 
-          await handler.handler(event, { heartbeat, timestamp });
+      return;
+    }
 
-          this.options.logger?.verbose(`event handled`, {
-            type: event.type,
-            duration: Date.now() - timestamp.getTime(),
-          });
-        } catch (error) {
+    if (this.options.onAsyncEventReceived) {
+      await this.options
+        .onAsyncEventReceived(event, this.options.context)
+        .catch((error) => {
           this.options.logger?.error(
-            'error occurred while handling async event',
+            'error occurred in onAsyncEventReceived hook',
             {
               error,
               event,
@@ -197,25 +188,54 @@ export class AsyncEventModule
               stack: error instanceof Error ? error.stack : undefined,
             }
           );
-        }
+        });
+    }
 
-        if (this.options.onAsyncEventProcessed) {
-          await this.options
-            .onAsyncEventProcessed(event, this.options.context)
-            .catch((error) => {
-              this.options.logger?.error(
-                'error occurred in onAsyncEventProcessed hook',
-                {
-                  error,
-                  event,
-                  context: this.options.context,
-                  stack: error?.stack,
-                }
-              );
-            });
+    try {
+      this.options.logger?.verbose(`handling event`, {
+        type: event.type,
+      });
+
+      const timestamp = new Date();
+
+      await handler.handler(event, { heartbeat, timestamp });
+
+      this.options.logger?.verbose(`event handled`, {
+        type: event.type,
+        duration: Date.now() - timestamp.getTime(),
+      });
+    } catch (error) {
+      this.options.logger?.error(
+        'error occurred while handling async event: will be retried',
+        {
+          error,
+          id: event.id.toString(),
+          type: event.type,
+          context: this.options.context,
+          stack: error instanceof Error ? error.stack : undefined,
         }
-      },
-    });
+      );
+
+      if (deduplicationKey) await this.redis?.del(deduplicationKey);
+
+      throw error;
+    }
+
+    if (this.options.onAsyncEventProcessed) {
+      await this.options
+        .onAsyncEventProcessed(event, this.options.context)
+        .catch((error) => {
+          this.options.logger?.error(
+            'error occurred in onAsyncEventProcessed hook',
+            {
+              error,
+              event,
+              context: this.options.context,
+              stack: error?.stack,
+            }
+          );
+        });
+    }
   }
 
   async onModuleDestroy() {

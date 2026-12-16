@@ -3,7 +3,6 @@ import { ConfigService } from '@exodus/config';
 import { MongoTokens } from '@exodus/mongodb-repository';
 import { InfraTokens } from '@exodus/nestjs-infra';
 // import { PostgresTokens } from '@exodus/postgresql-repository';
-import { HttpAccountClient } from '../account-client/account-client';
 import { CredentialMongoRepositoryFactory } from '../credential/repositories/mongodb/credential.mongodb.repository';
 // import { CredentialPostgresRepositoryFactory } from '../credential/repositories/postgresql/credential.postgresql.repository';
 import { RedisLoginThrottler } from '../login-throttle/login-throttler';
@@ -12,7 +11,7 @@ import { SessionMongoRepositoryFactory } from '../session/repositories/mongodb/s
 // import { SessionPostgresRepositoryFactory } from '../session/repositories/postgresql/session.postgresql.repository';
 import { TokenService } from '../token/token.service';
 import { AuthService } from './auth.service';
-import { accountClientOptionsFromConfig, authSettingsFromConfig } from './libs/config';
+import { authSettingsFromConfig } from './libs/config';
 import { AuthTokens } from './libs/tokens';
 
 /**
@@ -44,12 +43,6 @@ import { AuthTokens } from './libs/tokens';
     //   useFactory: SessionPostgresRepositoryFactory,
     //   inject: [PostgresTokens.Database],
     // },
-    {
-      provide: AuthTokens.AccountClient,
-      useFactory: (config: ConfigService) =>
-        new HttpAccountClient(accountClientOptionsFromConfig(config)),
-      inject: [ConfigService],
-    },
     {
       provide: AuthTokens.LoginThrottler,
       useFactory: (redis) => new RedisLoginThrottler(redis),

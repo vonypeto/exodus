@@ -18,7 +18,6 @@ x-service-env: &service-env
   EVENT_STORE_MONGODB_URI: mongodb://mongodb:27017/event_store
   AUTH_JWT_ISSUER: exodus-auth
   AUTH_JWT_AUDIENCE: exodus
-  INTERNAL_API_KEY: local-dev-internal-key
 
 services:
   redpanda-1:
@@ -104,7 +103,6 @@ services:
       <<: *service-env
       PORT: "3002"
       AUTH_MONGODB_URI: mongodb://mongodb:27017/auth
-      ACCOUNT_SERVICE_URL: http://account:3001
 
   auth-async:
     image: exodus/auth:latest
@@ -114,7 +112,6 @@ services:
     environment:
       <<: *service-env
       AUTH_MONGODB_URI: mongodb://mongodb:27017/auth
-      ACCOUNT_SERVICE_URL: http://account:3001
 
   account:
     image: exodus/account:latest

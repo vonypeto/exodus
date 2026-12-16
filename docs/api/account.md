@@ -10,8 +10,6 @@ issued by the auth service.
 | GET | `/accounts` | admin | `?first=20&after=<cursor>&status=ACTIVE&email=ada` | `200` `{ edges: [{ node, cursor }], pageInfo: { hasNextPage, endCursor } }` | `400` `INVALID_CURSOR`, `403` |
 | GET | `/accounts/:id` | admin | — | `200` Account | `400` bad id, `404` |
 | PATCH | `/accounts/:id/status` | admin | `{ status, reason? }` | `200` Account (publishes `AccountStatusChanged`) | `400`, `404`, `410` |
-| POST | `/internal/accounts` | `x-internal-api-key` | `{ id, email, username }` | `201` Account (idempotent on `id`) | `401`, `409` id reused |
-| GET | `/internal/accounts/:id` | `x-internal-api-key` | — | `200` Account | `401`, `404` |
 | GET | `/health` | public | — | `200` | — |
 
 **Account**
@@ -25,4 +23,5 @@ issued by the auth service.
 }
 ```
 
-`/internal/*` is service-to-service only: never route it through the public ingress.
+Accounts are created by the account async-event consumer when it receives `MemberRegistered` from auth
+(there is no HTTP route for it). Right after registering, `GET /accounts/me` can return `404` for a moment.

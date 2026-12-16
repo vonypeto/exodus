@@ -70,6 +70,6 @@ describe('POST /auth/login', () => {
 
 - Arrange / act / assert; one behaviour per test; names describe behaviour.
 - Cheap crypto in tests (`new PasswordHasher({ N: 2 ** 10, r: 8, p: 1 })`).
-- Fakes implement the production interface (`FakeAccountClient implements AccountClient`).
+- Fakes implement the production interface (`InMemoryLoginThrottler implements LoginThrottler`).
 - PostgreSQL tests stay `describe.skip` with fixtures commented while MongoDB is active; prove them by
   running an enabled copy once (see `validation.md`).

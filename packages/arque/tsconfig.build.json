@@ -5,5 +5,8 @@
     {
       "path": "../nestjs-config-module/tsconfig.lib.json"
     }
-  ]
+  ],
+  "compilerOptions": {
+    "rootDir": "src"
+  }
 }

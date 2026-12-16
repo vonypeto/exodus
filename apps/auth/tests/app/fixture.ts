@@ -5,9 +5,13 @@ import supertest from 'supertest';
 import { ConfigService } from '@exodus/config';
 import { MongoTokens } from '@exodus/mongodb-repository';
 import { configureHttpApp } from '@exodus/nestjs-infra';
-import { ProviderMock, redisMocks, startMongoMemoryServer } from '@exodus/testing';
+import {
+  ProviderMock,
+  asyncEventDispatcherMocks,
+  redisMocks,
+  startMongoMemoryServer,
+} from '@exodus/testing';
 import { AppModule } from '../../src/apps/app/app.module';
-import type { AccountClient, CreateAccountRequest } from '../../src/features/account-client/account-client';
 import { AuthTokens } from '../../src/features/auth/libs/tokens';
 import { InMemoryLoginThrottler } from '../../src/features/login-throttle/login-throttler';
 import { PasswordHasher } from '../../src/features/password/password-hasher';
@@ -20,14 +24,6 @@ import { AuthConfigKeys } from '../../src/libs/config';
 // import * as createAuthTables from '../../../migration/migrations/postgres/1797388800-create-auth-tables';
 // import * as byteOrderTextColumns from '../../../migration/migrations/postgres/1797388920-byte-order-text-columns';
 
-/** Records calls instead of reaching a real account service. */
-export class FakeAccountClient implements AccountClient {
-  readonly created: CreateAccountRequest[] = [];
-  async createMemberAccount(request: CreateAccountRequest) {
-    this.created.push(request);
-  }
-}
-
 /** Failed logins allowed per identifier before 429 (kept low for fast tests). */
 export const TEST_MAX_LOGIN_ATTEMPTS = 3;
 const THROTTLE_WINDOW_SECONDS = 60;
@@ -37,11 +33,12 @@ const TEST_SCRYPT_PARAMS = { N: 2 ** 10, r: 8, p: 1 };
 /**
  * Boots the real auth `AppModule` (controllers, guards, pipes, global filter,
  * services, MongoDB repositories) on a fresh database. Only external systems are
- * replaced: the account service, Redis (throttling, locks) and the cost of hashing.
+ * replaced: Kafka (`dispatch` records async events), Redis (throttling, locks)
+ * and the cost of hashing.
  */
 export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
   const mongo = await startMongoMemoryServer();
-  const accountClient = new FakeAccountClient();
+  const dispatcher = asyncEventDispatcherMocks();
 
   let builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ConfigService)
@@ -52,15 +49,12 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
           [AuthConfigKeys.MongoUri]: mongo.uri(),
           AUTH_JWT_ISSUER: 'exodus-auth',
           AUTH_JWT_AUDIENCE: 'exodus',
-          ACCOUNT_SERVICE_URL: 'http://account.test',
-          INTERNAL_API_KEY: 'test-internal-key',
+          KAFKA_BROKERS: 'localhost:19092',
           REDIS_ENDPOINT: 'redis://localhost:6399',
           REDLOCK_REDIS_ENDPOINTS: 'redis://localhost:6399',
         },
       })
     )
-    .overrideProvider(AuthTokens.AccountClient)
-    .useValue(accountClient)
     .overrideProvider(AuthTokens.LoginThrottler)
     .useValue(
       new InMemoryLoginThrottler({ maxAttempts: TEST_MAX_LOGIN_ATTEMPTS, windowSeconds: THROTTLE_WINDOW_SECONDS })
@@ -68,7 +62,7 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
     .overrideProvider(AuthTokens.PasswordHasher)
     .useValue(new PasswordHasher(TEST_SCRYPT_PARAMS));
 
-  for (const { type, value } of [...redisMocks(), ...(opts?.mocks ?? [])]) {
+  for (const { type, value } of [...redisMocks(), ...dispatcher.mocks, ...(opts?.mocks ?? [])]) {
     builder = builder.overrideProvider(type).useValue(value);
   }
 
@@ -83,7 +77,7 @@ export async function setupFixture(opts?: { mocks?: ProviderMock[] }) {
   return {
     module,
     request: supertest(app.getHttpServer()),
-    accountClient,
+    dispatch: dispatcher.dispatch,
     teardown: async () => {
       await app.close();
     },

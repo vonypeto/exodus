@@ -2,7 +2,6 @@ import { DynamicModule, FactoryProvider, Module, ModuleMetadata } from '@nestjs/
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigService } from '@exodus/config';
 import { AuthGuardModuleOptions, remoteJwksOptions } from './config';
-import { InternalApiKeyGuard } from './internal-api-key.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { AuthGuardTokens } from './tokens';
 
@@ -33,9 +32,8 @@ export class AuthGuardModule {
           inject: options.inject ?? [],
         },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
-        InternalApiKeyGuard,
       ],
-      exports: [AuthGuardTokens.Options, InternalApiKeyGuard],
+      exports: [AuthGuardTokens.Options],
     };
   }
 

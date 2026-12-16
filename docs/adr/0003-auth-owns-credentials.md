@@ -12,8 +12,8 @@ are immutable and fan out to every consumer, so secrets there can never be remov
 
 - `apps/auth` stores credentials (scrypt hash) and sessions in its own database.
 - `apps/account` stores identity profile and status; its events carry no secrets.
-- Registration is a saga in auth: credential `PENDING` → `POST /internal/accounts` (idempotent on id) →
-  `ACTIVE`; on failure the credential is deleted (compensation) so the user can retry.
+- Registration: auth creates the credential and publishes `MemberRegistered`; the account service creates the
+  account from that event. (Originally a synchronous HTTP saga; superseded by [ADR 0009](0009-services-communicate-through-async-events.md).)
 - Account status changes reach auth as the `AccountStatusChanged` integration event, which disables the
   credential and revokes sessions.
 
@@ -27,4 +27,4 @@ are immutable and fan out to every consumer, so secrets there can never be remov
 ## Consequences
 
 - Positive: secrets confined to one service; clear ownership; each service can choose its database.
-- Negative: registration spans two services (handled by idempotency + compensation).
+- Negative: registration spans two services (handled by an idempotent consumer + compensation on publish failure).

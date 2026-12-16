@@ -9,17 +9,13 @@
     "importHelpers": true,
     "target": "es2022",
     "useUnknownInCatchVariables": true,
-    "lib": [
-      "es2022"
-    ],
+    "lib": ["es2022"],
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
     "preserveSymlinks": false,
     "esModuleInterop": true,
     "module": "nodenext",
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "forceConsistentCasingInFileNames": true,
     "strict": false,
     "noImplicitOverride": true,
@@ -27,66 +23,37 @@
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@exodus/arque": [
-        "./packages/arque/src/index.ts"
-      ],
-      "@exodus/arque/*": [
-        "./packages/arque/src/*"
-      ],
+      "@exodus/arque": ["./packages/arque/src/index.ts"],
+      "@exodus/arque/*": ["./packages/arque/src/*"],
       "@exodus/async-event-module": [
         "./packages/async-event-module/src/index.ts"
       ],
-      "@exodus/async-event-module/*": [
-        "./packages/async-event-module/src/*"
-      ],
-      "@exodus/auth-guard": [
-        "./packages/auth-guard/src/index.ts"
-      ],
-      "@exodus/common": [
-        "./packages/common/src/index.ts"
-      ],
-      "@exodus/common/*": [
-        "./packages/common/src/*"
-      ],
-      "@exodus/config": [
-        "./packages/nestjs-config-module/src/index.ts"
-      ],
-      "@exodus/idempotency": [
-        "./packages/idempotency/src/index.ts"
-      ],
-      "@exodus/joser": [
-        "./packages/joser/src/index.ts"
-      ],
-      "@exodus/logger": [
-        "./packages/logger/src/index.ts"
-      ],
+      "@exodus/async-event-module/*": ["./packages/async-event-module/src/*"],
+      "@exodus/auth-guard": ["./packages/auth-guard/src/index.ts"],
+      "@exodus/common": ["./packages/common/src/index.ts"],
+      "@exodus/common/*": ["./packages/common/src/*"],
+      "@exodus/config": ["./packages/nestjs-config-module/src/index.ts"],
+      "@exodus/idempotency": ["./packages/idempotency/src/index.ts"],
+      "@exodus/joser": ["./packages/joser/src/index.ts"],
+      "@exodus/logger": ["./packages/logger/src/index.ts"],
       "@exodus/mongodb-repository": [
         "./packages/mongodb-repository/src/index.ts"
       ],
       "@exodus/nestjs-arque-module": [
         "./packages/nestjs-arque-module/src/index.ts"
       ],
-      "@exodus/nestjs-infra": [
-        "./packages/nestjs-infra/src/index.ts"
-      ],
-      "@exodus/object-id": [
-        "./packages/object-id/src/index.ts"
-      ],
+      "@exodus/nestjs-infra": ["./packages/nestjs-infra/src/index.ts"],
+      "@exodus/object-id": ["./packages/object-id/src/index.ts"],
       "@exodus/postgresql-repository": [
         "./packages/postgresql-repository/src/index.ts"
       ],
-      "@exodus/repository": [
-        "./packages/repository/src/index.ts"
-      ],
+      "@exodus/repository": ["./packages/repository/src/index.ts"],
       "@exodus/repository/testing": [
         "./packages/repository/src/testing/index.ts"
       ],
-      "@exodus/shared": [
-        "./packages/shared/src/index.ts"
-      ],
-      "@exodus/testing": [
-        "./packages/testing/src/index.ts"
-      ]
-    }
+      "@exodus/shared": ["./packages/shared/src/index.ts"],
+      "@exodus/testing": ["./packages/testing/src/index.ts"]
+    },
+    "noUncheckedSideEffectImports": false
   }
 }

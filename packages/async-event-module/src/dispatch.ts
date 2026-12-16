@@ -15,7 +15,6 @@ export async function dispatch(
   const topics = (Array.isArray(context) ? context : [context]).map(
     (topic) => `async-event-${topic}`
   );
-  console.log(event, topics);
   const message = {
     value: Buffer.from(JSON.stringify(joser.serialize(event)), 'utf8'),
     headers: {
@@ -34,10 +33,14 @@ export async function dispatch(
       })),
     })
     .catch((error) => {
+      // Log ids only: payloads can contain personal data.
       dependencies.logger?.error('failed to dispatch async event', {
         error,
-        event,
+        id: event.id.toString(),
+        type: event.type,
         context,
       });
+      // Callers decide: compensate, return 503, or let the consumer retry.
+      throw error;
     });
 }

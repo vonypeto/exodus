@@ -1,23 +1,18 @@
 import '../setup';
-import { INTERNAL_API_KEY_HEADER } from '@exodus/auth-guard';
 import { AccountAsyncEventType, AccountRole, AccountStatus } from '@exodus/common';
 import { ObjectId } from '@exodus/object-id';
 import { generateCreateAccountInput } from '../helpers/generate-account';
-import { TEST_INTERNAL_API_KEY, setupFixture } from './fixture';
+import { AccountService } from '../../src/features/account/account.service';
+import { setupFixture } from './fixture';
 
 /** Fixture plus one created account and an admin token. */
 async function setupLocalFixture() {
   const fixture = await setupFixture();
   const input = generateCreateAccountInput();
-  await fixture.request
-    .post('/internal/accounts')
-    .set(INTERNAL_API_KEY_HEADER, TEST_INTERNAL_API_KEY)
-    .send(input)
-    .expect(201);
-  fixture.dispatch.mockClear();
+  await fixture.module.get(AccountService).createMemberAccount(input);
 
   const adminToken = await fixture.signAccessToken({ id: ObjectId.generate(), roles: [AccountRole.Admin] });
-  return { ...fixture, accountId: input.id, adminToken };
+  return { ...fixture, accountId: input.id.toString(), adminToken };
 }
 
 describe('PATCH /accounts/:id/status', () => {
