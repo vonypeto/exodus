@@ -36,7 +36,11 @@ ADMIN_PASSWORD=… REPORT_URL=http://localhost:3003 WEB_URL=http://localhost:300
 pnpm nx test @exodus/web                   # web tests (Vitest); not part of `pnpm test`
 ```
 
-Verification: see the final report
+Verification (2026-12-16): typecheck and lint clean; Jest 181 passed, 27 skipped (retries off); web 12/12;
+all bundles build; Helm lint for every chart in every environment. On the test server: Docker Compose (15
+containers healthy) and a clean k3s namespace both pass the full smoke test (services, backoffice CRUD, audit
+log, report totals, web origin); no secrets in any log. The k3s run before the 30s stream-cache fix showed
+report totals of 0 (the bug the fix addresses).
 
 ## Decisions
 
